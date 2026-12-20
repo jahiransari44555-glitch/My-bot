@@ -4,7 +4,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
 
 TOKEN = os.environ.get("TOKEN")
-BOT_USERNAME = "ULTIMATE_HUB_BOT"
+BOT_USERNAME = "ULTIMATES_HUB_BOT"
 CHANNEL_ID = "@ULTIMATE_HUB_ZONE"
 CHANNEL_LINK = "https://t.me/ULTIMATE_HUB_ZONE"
 DATA_FILE = "files.json"
