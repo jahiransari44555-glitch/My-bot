@@ -1,4 +1,4 @@
-import os, json, threading, asyncio, time, random
+import os, json, threading, asyncio, time
 from datetime import date
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
@@ -36,6 +36,9 @@ try:
     with open(SETTINGS_FILE) as f: SETTINGS = json.load(f)
 except: SETTINGS = {"qr_id": ""}
 
+# Album ke liye - ek saath aayi photo ko jama karne ke liye
+PENDING_ALBUMS = {}
+
 def save_files():
     with open(DATA_FILE, "w") as f: json.dump(FILES, f)
 def save_users():
@@ -48,7 +51,6 @@ def get_user(uid):
     today = str(date.today())
     if uid not in USERS:
         USERS[uid] = {"views": 0, "date": today, "premium_until": 0, "referrals": 0, "referred_by": None, "refer_rewarded": False}
-    # Daily reset
     if USERS[uid].get("date") != today:
         USERS[uid]["views"] = 0
         USERS[uid]["date"] = today
@@ -93,10 +95,19 @@ async def send_file_to_user(message, fid, uid):
         return False
     if fid in FILES:
         d = FILES[fid]
-        if d["type"] == "video":
-            await message.reply_video(video=d["id"])
+        # Naya album format - list
+        if "files" in d:
+            for item in d["files"]:
+                if item["type"] == "video":
+                    await message.reply_video(video=item["id"])
+                else:
+                    await message.reply_photo(photo=item["id"])
         else:
-            await message.reply_photo(photo=d["id"])
+            # Purana single format
+            if d["type"] == "video":
+                await message.reply_video(video=d["id"])
+            else:
+                await message.reply_photo(photo=d["id"])
         if not is_premium(uid):
             u["views"] += 1
             save_users()
@@ -106,7 +117,6 @@ async def send_file_to_user(message, fid, uid):
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     name = update.effective_user.first_name
-    # Referral
     if context.args and context.args[0].startswith("ref_"):
         ref_id = context.args[0].replace("ref_", "")
         if ref_id != str(user_id):
@@ -117,7 +127,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 ref_user = get_user(ref_id)
                 ref_user["referrals"] = ref_user.get("referrals", 0) + 1
                 save_users()
-                # 5 referrals = 1 day free
                 if ref_user["referrals"] >= REFER_NEED and not ref_user.get("refer_rewarded"):
                     ref_user["refer_rewarded"] = True
                     ref_user["premium_until"] = max(ref_user["premium_until"], time.time()) + 86400
@@ -150,7 +159,6 @@ async def check_join(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await query.answer()
     uid = query.from_user.id
     data = query.data
-
     if data == "get_premium":
         await query.message.reply_text("🌟 Choose Payment Method\n\nSelect How You Would Like To Pay For Premium Access", reply_markup=payment_method_keyboard())
         return
@@ -167,7 +175,6 @@ async def check_join(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if data == "paid":
         await query.message.reply_text(f"✅ Thank you!\n\nPlease send your payment screenshot to {ADMIN_USERNAME}.\nYour Premium will be activated after verification.\n\nYour User ID: {uid}")
-        # Admin ko notify
         try:
             await update.callback_query.bot.send_message(chat_id=ADMIN_ID, text=f"🔔 New Payment Claim\nUser: {uid}\nName: {query.from_user.first_name}\nUser ne 'I've Paid' dabaya hai. Screenshot check karo.")
         except: pass
@@ -200,6 +207,19 @@ async def check_join(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
         await send_file_to_user(query.message, fid, uid)
 
+async def flush_album(group_id, chat_id, bot):
+    await asyncio.sleep(3)
+    if group_id not in PENDING_ALBUMS:
+        return
+    items = PENDING_ALBUMS.pop(group_id)
+    if not items:
+        return
+    code = str(len(FILES) + 1)
+    FILES[code] = {"files": items}
+    save_files()
+    link = f"https://t.me/{BOT_USERNAME}?start=file_{code}"
+    await bot.send_message(chat_id=chat_id, text=f"Here is your link ({len(items)} files):\n{link}")
+
 async def handle_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != ADMIN_ID:
         keyboard = [[InlineKeyboardButton("✅ Join Group", url=SECOND_LINK)]]
@@ -216,12 +236,22 @@ async def handle_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
         fid = update.message.video.file_id; ftype = "video"
     if update.message.photo:
         fid = update.message.photo[-1].file_id; ftype = "photo"
-    if fid:
-        code = str(len(FILES) + 1)
-        FILES[code] = {"id": fid, "type": ftype}
-        save_files()
-        link = f"https://t.me/{BOT_USERNAME}?start=file_{code}"
-        await update.message.reply_text(f"Here is your link:\n{link}")
+    if not fid:
+        return
+    # Agar media group hai - matlab ek saath bheji hui photo
+    group_id = update.message.media_group_id
+    if group_id:
+        if group_id not in PENDING_ALBUMS:
+            PENDING_ALBUMS[group_id] = []
+            asyncio.create_task(flush_album(group_id, update.effective_chat.id, context.bot))
+        PENDING_ALBUMS[group_id].append({"id": fid, "type": ftype})
+        return
+    # Akela photo/video - pehle jaisa
+    code = str(len(FILES) + 1)
+    FILES[code] = {"files": [{"id": fid, "type": ftype}]}
+    save_files()
+    link = f"https://t.me/{BOT_USERNAME}?start=file_{code}"
+    await update.message.reply_text(f"Here is your link:\n{link}")
 
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id == ADMIN_ID: return
