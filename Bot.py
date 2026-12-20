@@ -7,6 +7,8 @@ TOKEN = os.environ.get("TOKEN")
 BOT_USERNAME = "ULTIMATES_HUB_BOT"
 CHANNEL_ID = "@ULTIMATE_HUB_ZONE"
 CHANNEL_LINK = "https://t.me/ULTIMATE_HUB_ZONE"
+ADMIN_ID = 9162015834
+SECOND_LINK = "https://t.me/+IPnoFgpKC5VlN2Jl"
 DATA_FILE = "files.json"
 
 try:
@@ -18,6 +20,7 @@ def save():
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
+    name = update.effective_user.first_name
     if context.args and context.args[0].startswith("file_"):
         fid = context.args[0].replace("file_", "")
         try:
@@ -35,11 +38,34 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             else:
                 await update.message.reply_photo(photo=d["id"])
     else:
+        if user_id != ADMIN_ID:
+            keyboard = [[InlineKeyboardButton("✅ Group Join Karo", url=SECOND_LINK)]]
+            await update.message.reply_text(f"Hello {name} 👋\n\nBot use karne ke liye pehle hamara Group join karo 👇", reply_markup=InlineKeyboardMarkup(keyboard))
+            return
+        try:
+            member = await context.bot.get_chat_member(CHANNEL_ID, user_id)
+            if member.status in ["left", "kicked"]:
+                raise Exception("not joined")
+        except:
+            keyboard = [[InlineKeyboardButton("✅ Channel Join Karo", url=CHANNEL_LINK)], [InlineKeyboardButton("🔄 Check Karo", callback_data="check_joined")]]
+            await update.message.reply_text(f"Hello {name},\n\nYou need to join in my Channel to use me 👇", reply_markup=InlineKeyboardMarkup(keyboard))
+            return
         await update.message.reply_text("Mujhe Video/Photo bhejo, mai uska link bana dunga")
 
 async def check_join(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
+    if query.data == "check_joined":
+        try:
+            member = await context.bot.get_chat_member(CHANNEL_ID, query.from_user.id)
+            if member.status in ["left", "kicked"]:
+                await query.message.reply_text("Pehle channel join karo!")
+                return
+        except:
+            await query.message.reply_text("Pehle channel join karo!")
+            return
+        await query.message.reply_text("Join ho gaya ✅ Ab photo bhejo, link bana dunga.")
+        return
     fid = query.data.replace("check_", "")
     try:
         member = await context.bot.get_chat_member(CHANNEL_ID, query.from_user.id)
@@ -57,6 +83,10 @@ async def check_join(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.message.reply_photo(photo=d["id"])
 
 async def handle_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID:
+        keyboard = [[InlineKeyboardButton("✅ Group Join Karo", url=SECOND_LINK)]]
+        await update.message.reply_text("Hello 👋\n\nBot use karne ke liye pehle hamara Group join karo 👇", reply_markup=InlineKeyboardMarkup(keyboard))
+        return
     fid = None
     ftype = None
     if update.message.video:
@@ -69,6 +99,12 @@ async def handle_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
         save()
         link = f"https://t.me/{BOT_USERNAME}?start=file_{code}"
         await update.message.reply_text(f"Here is your link:\n{link}")
+
+async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id == ADMIN_ID:
+        return
+    keyboard = [[InlineKeyboardButton("✅ Group Join Karo", url=SECOND_LINK)]]
+    await update.message.reply_text("Hello 👋\n\nBot use karne ke liye pehle hamara Group join karo 👇", reply_markup=InlineKeyboardMarkup(keyboard))
 
 app_flask = Flask(__name__)
 @app_flask.route("/")
@@ -84,6 +120,7 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CallbackQueryHandler(check_join))
     app.add_handler(MessageHandler(filters.VIDEO | filters.PHOTO, handle_file))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
     app.run_polling()
 
 if __name__ == "__main__":
