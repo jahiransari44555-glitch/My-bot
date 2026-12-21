@@ -17,7 +17,7 @@ DATA_FILE = "files.json"
 USERS_FILE = "users.json"
 SETTINGS_FILE = "settings.json"
 FREE_LIMIT = 3
-REFER_NEED = 5
+REFER_NEED = 10
 
 PLANS = {
     "plan_1": {"name": "1 Day", "price": 50, "days": 1, "validity": "1 day"},
