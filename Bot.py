@@ -19,6 +19,19 @@ SETTINGS_FILE = "settings.json"
 FREE_LIMIT = 3
 REFER_NEED = 10
 GROUP_ID = -1004443382093
+def save_users():
+    GROUP_INVITE_CACHE = {}
+
+def get_my_group_link(user_id):
+    try:
+        if user_id in GROUP_INVITE_CACHE:
+            return GROUP_INVITE_CACHE[user_id]
+        invite = bot.create_chat_invite_link(GROUP_ID, name=f"ref_{user_id}")
+        GROUP_INVITE_CACHE[user_id] = invite.invite_link
+        return invite.invite_link
+    except Exception as e:
+        print("Invite error:", e)
+        return "https://t.me/+dUxYF9T0BotjMDU9"
 PLANS = {
     "plan_1": {"name": "1 Day", "price": 50, "days": 1, "validity": "1 day"},
     "plan_30": {"name": "1 Month", "price": 199, "days": 30, "validity": "30 days"},
