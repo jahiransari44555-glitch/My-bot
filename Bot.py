@@ -110,15 +110,13 @@ async def send_file_to_user(message, fid, uid):
         if "files" in d:
             for item in d["files"]:
                 if item["type"] == "video":
-                    await message.reply_video(video=item["id"])
-                else:
-                    await message.reply_photo(photo=item["id"])
+                    await message.reply_video(video=item["id"], caption="☑️ 𝐅𝐢𝐥𝐞𝐬 𝐃𝐞𝐥𝐢𝐯𝐞𝐫𝐲 𝐒𝐮𝐜𝐜𝐞𝐬𝐬𝐟𝐮𝐥𝐥𝐲!\n\n⚠️ 𝐀𝐮𝐭𝐨-𝐃𝐞𝐥𝐞𝐭𝐞: 𝐅𝐢𝐥𝐞𝐬 𝐰𝐢𝐥𝐥 𝐛𝐞 𝐝𝐞𝐥𝐞𝐭𝐞𝐝 𝐚𝐟𝐭𝐞𝐫 𝟏𝟓 𝐦𝐢𝐧𝐮𝐭𝐞𝐬.")
+                    await message.reply_photo(photo=item["id"], caption="☑️ 𝐅𝐢𝐥𝐞𝐬 𝐃𝐞𝐥𝐢𝐯𝐞𝐫𝐲 𝐒𝐮𝐜𝐜𝐞𝐬𝐬𝐟𝐮𝐥𝐥𝐲!\n\n⚠️ 𝐀𝐮𝐭𝐨-𝐃𝐞𝐥𝐞𝐭𝐞: 𝐅𝐢𝐥𝐞𝐬 𝐰𝐢𝐥𝐥 𝐛𝐞 𝐝𝐞𝐥𝐞𝐭𝐞𝐝 𝐚𝐟𝐭𝐞𝐫 𝟏𝟓 𝐦𝐢𝐧𝐮𝐭𝐞𝐬.")
         else:
             # Purana single format
             if d["type"] == "video":
-                await message.reply_video(video=d["id"])
-            else:
-                await message.reply_photo(photo=d["id"])
+                await message.reply_video(video=item["id"], caption="☑️ 𝐅𝐢𝐥𝐞𝐬 𝐃𝐞𝐥𝐢𝐯𝐞𝐫𝐲 𝐒𝐮𝐜𝐜𝐞𝐬𝐬𝐟𝐮𝐥𝐥𝐲!\n\n⚠️ 𝐀𝐮𝐭𝐨-𝐃𝐞𝐥𝐞𝐭𝐞: 𝐅𝐢𝐥𝐞𝐬 𝐰𝐢𝐥𝐥 𝐛𝐞 𝐝𝐞𝐥𝐞𝐭𝐞𝐝 𝐚𝐟𝐭𝐞𝐫 𝟏𝟓 𝐦𝐢𝐧𝐮𝐭𝐞𝐬.")
+                await message.reply_photo(photo=item["id"], caption="☑️ 𝐅𝐢𝐥𝐞𝐬 𝐃𝐞𝐥𝐢𝐯𝐞𝐫𝐲 𝐒𝐮𝐜𝐜𝐞𝐬𝐬𝐟𝐮𝐥𝐥𝐲!\n\n⚠️ 𝐀𝐮𝐭𝐨-𝐃𝐞𝐥𝐞𝐭𝐞: 𝐅𝐢𝐥𝐞𝐬 𝐰𝐢𝐥𝐥 𝐛𝐞 𝐝𝐞𝐥𝐞𝐭𝐞𝐝 𝐚𝐟𝐭𝐞𝐫 𝟏𝟓 𝐦𝐢𝐧𝐮𝐭𝐞𝐬.")
         if not is_premium(uid):
             u["views"] += 1
             save_users()
