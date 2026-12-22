@@ -4,7 +4,7 @@ from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ... , ChatMemberUpdatedHandler
-TOKEN = os.environ.get("TOKEN")ChatMemberUpdatedHandler
+TOKEN = os.environ.get("TOKEN")
 BOT_USERNAME = "ULTIMATES_HUB_BOT"
 CHANNEL_ID = "@ULTIMATE_HUB_ZONE"
 CHANNEL_LINK = "https://t.me/ULTIMATE_HUB_ZONE"
