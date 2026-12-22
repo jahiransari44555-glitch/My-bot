@@ -259,6 +259,7 @@ def main():
     app.add_handler(CallbackQueryHandler(admin_action, pattern="^(ap_|rj_)"))
     app.add_handler(MessageHandler(filters.PHOTO | filters.VIDEO, handle_media))
     app.job_queue.run_repeating(check_expiry, interval=3600, first=10)
+        asyncio.set_event_loop(asyncio.new_event_loop())
     app.run_polling()
 
 if __name__ == "__main__":
