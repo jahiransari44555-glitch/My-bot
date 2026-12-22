@@ -1,7 +1,8 @@
 import os
 import json
+import asyncio
 from telegram import Update
-from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
+from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters, ContextTypes
 
 TOKEN = os.environ.get("TOKEN")
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
@@ -64,7 +65,6 @@ async def handle_admin_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     data = load_data()
     new_id = str(len(data) + 1)
-    # agar same file dobara aaye to naya id banao
     while new_id in data:
         new_id = str(int(new_id) + 1)
     data[new_id] = file_info
@@ -78,12 +78,15 @@ async def handle_user_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await update.message.reply_text("Send file link to get file.")
 
-def main():
+async def run_bot():
     app = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(MessageHandler(filters.PHOTO | filters.VIDEO | filters.Document.ALL | filters.AUDIO, handle_admin_file))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_user_text))
-    app.run_polling()
+    await app.initialize()
+    await app.start()
+    await app.updater.start_polling()
+    await asyncio.Event().wait()
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(run_bot())
