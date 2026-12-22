@@ -128,7 +128,6 @@ async def send_premium_link(bot, user_id, days):
     auto_del(bot, int(user_id), m)
     return link
 
-# --- EXPIRY: 3 DAY WARN + EXPIRED + KICK ---
 async def expiry_checker(bot):
     while True:
         await asyncio.sleep(3600)
@@ -198,12 +197,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
         await send_file_to_user(update.message, fid, user_id, bot)
     else:
-        if user_id != ADMIN_ID:
-            keyboard = [[InlineKeyboardButton("✅ Join Group", url=SECOND_LINK)]]
-            m = await update.message.reply_text(f"Hello {name} 👋\n\nTo use this bot, please join our Group first 👇", reply_markup=InlineKeyboardMarkup(keyboard))
-            auto_del(bot, update.message.chat_id, m)
-            return
-        await send_temp_text(update.message, "Send me Video/Photo, I will make its link.\n\nCommands:\n/setqr - Send QR photo with this caption\n/addpremium <user_id> <days>\n/myplan\n/stats", bot)
+        if user_id == ADMIN_ID:
+            await send_temp_text(update.message, "Send me Video/Photo, I will make its link.\n\nCommands:\n/setqr - Send QR photo with this caption\n/addpremium <user_id> <days>\n/myplan\n/stats", bot)
+        else:
+            await send_temp_text(update.message, f"Hello {name} 👋\n\nWelcome to ULTIMATE HUB!\nSend any file link to watch.\n\nCommands:\n/myplan - Check your plan", bot)
 
 async def check_join(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -260,9 +257,8 @@ async def check_join(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def handle_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
     bot = context.bot
     if update.effective_user.id != ADMIN_ID:
-        keyboard = [[InlineKeyboardButton("✅ Join Group", url=SECOND_LINK)]]
-        m = await update.message.reply_text("Hello 👋\n\nTo use this bot, please join our Group first 👇", reply_markup=InlineKeyboardMarkup(keyboard))
-        auto_del(bot, update.message.chat_id, m); return
+        await send_temp_text(update.message, "Only admin can upload files.", bot)
+        return
     if update.message.caption and "/setqr" in update.message.caption:
         if update.message.photo:
             SETTINGS["qr_id"] = update.message.photo[-1].file_id
@@ -285,9 +281,7 @@ async def handle_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     bot = context.bot
     if update.effective_user.id == ADMIN_ID: return
-    keyboard = [[InlineKeyboardButton("✅ Join Group", url=SECOND_LINK)]]
-    m = await update.message.reply_text("Hello 👋\n\nTo use this bot, please join our Group first 👇", reply_markup=InlineKeyboardMarkup(keyboard))
-    auto_del(bot, update.message.chat_id, m)
+    await send_temp_text(update.message, "Send file link to watch.", bot)
 
 async def addpremium(update: Update, context: ContextTypes.DEFAULT_TYPE):
     bot = context.bot
