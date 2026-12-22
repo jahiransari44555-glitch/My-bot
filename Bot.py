@@ -82,6 +82,11 @@ def renew_keyboard():
         [InlineKeyboardButton("💳 Renew Now!!!", callback_data="get_premium")],
         [InlineKeyboardButton("📺 Demo 1", url=DEMO_LINK_1), InlineKeyboardButton("📺 Demo 2", url=DEMO_LINK_2)],
     ])
+def start_keyboard():
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("👑 My Plan", callback_data="myplan_btn"), InlineKeyboardButton("🌟 Get Premium", callback_data="get_premium")],
+        [InlineKeyboardButton("👥 Refer & Earn Free Premium", callback_data="refer")],
+    ])
 
 async def _del_one(bot, chat_id, msg_id):
     await asyncio.sleep(DELETE_AFTER)
@@ -182,7 +187,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         auto_del(bot, int(ref_id), m)
                         await send_premium_link(bot, int(ref_id), 1)
                     except: pass
-        await send_temp_text(update.message, f"Hello {name} 👋\nWelcome! Send any file link to watch.", bot)
+        await send_temp_text(update.message, f"Hello {name} 👋\nWelcome! Send any file link to watch.", bot, reply_markup=start_keyboard())
         return
     if context.args and context.args[0].startswith("file_"):
         fid = context.args[0].replace("file_", "")
@@ -200,7 +205,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if user_id == ADMIN_ID:
             await send_temp_text(update.message, "Send me Video/Photo, I will make its link.\n\nCommands:\n/setqr - Send QR photo with this caption\n/addpremium <user_id> <days>\n/myplan\n/stats", bot)
         else:
-            await send_temp_text(update.message, f"Hello {name} 👋\n\nWelcome to ULTIMATE HUB!\nSend any file link to watch.\n\nCommands:\n/myplan - Check your plan", bot)
+            await send_temp_text(update.message, f"Hello {name} 👋\n\nWelcome to ULTIMATE HUB!\nSend any file link to watch.\n\nNeeche button pe click karo 👇", bot, reply_markup=start_keyboard())
 
 async def check_join(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -209,6 +214,14 @@ async def check_join(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = query.data
     bot = context.bot
     chat_id = query.message.chat_id
+    if data == "myplan_btn":
+        u = get_user(uid)
+        if is_premium(uid):
+            m = await query.message.reply_text(f"👑 You are Premium User!\nTime Left: {premium_left(uid)}")
+        else:
+            left_free = max(0, FREE_LIMIT - u["views"])
+            m = await query.message.reply_text(f"You are Free User.\nFree views left today: {left_free}/{FREE_LIMIT}\n\nUpgrade to unlock unlimited!", reply_markup=limit_keyboard())
+        auto_del(bot, chat_id, m); return
     if data == "get_premium":
         m = await query.message.reply_text("🌟 Choose Payment Method\n\nSelect How You Would Like To Pay For Premium Access", reply_markup=payment_method_keyboard())
         auto_del(bot, chat_id, m); return
