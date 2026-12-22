@@ -42,6 +42,8 @@ try:
     with open(SETTINGS_FILE) as f: SETTINGS = json.load(f)
 except: SETTINGS = {"qr_id": ""}
 
+PENDING_BATCH = []
+
 def save_files():
     with open(DATA_FILE, "w") as f: json.dump(FILES, f)
 def save_users():
@@ -108,6 +110,20 @@ async def send_file_to_user(message, fid, uid, bot):
         return False
     if fid in FILES:
         d = FILES[fid]
+        if d.get("type") == "batch":
+            for item in d["items"]:
+                sent = None
+                if item["type"] == "video":
+                    sent = await message.reply_video(video=item["id"])
+                else:
+                    sent = await message.reply_photo(photo=item["id"])
+                auto_del(bot, message.chat_id, sent)
+            if not is_premium(uid):
+                u["views"] += 1
+                save_users()
+            warn = await message.reply_text("⚠️ Ye files 10 minute me auto-delete ho jayengi!\nJaldi dekh lo / save kar lo.")
+            auto_del(bot, message.chat_id, warn)
+            return True
         sent = None
         if d["type"] == "video":
             sent = await message.reply_video(video=d["id"])
@@ -203,7 +219,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await send_file_to_user(update.message, fid, user_id, bot)
     else:
         if user_id == ADMIN_ID:
-            await send_temp_text(update.message, "Send me Video/Photo, I will make its link.\n\nCommands:\n/setqr - Send QR photo with this caption\n/addpremium <user_id> <days>\n/myplan\n/stats", bot)
+            await send_temp_text(update.message, "Send me Video/Photo one by one.\nJab saare bhej do to /done likho, ek hi link ban jayega.\n\nCommands:\n/done - Batch ka link banao\n/cancel - Batch cancel karo\n/setqr - Send QR photo with this caption\n/addpremium <user_id> <days>\n/myplan\n/stats", bot)
         else:
             await send_temp_text(update.message, f"Hello {name} 👋\n\nWelcome to ULTIMATE HUB!\nSend any file link to watch.\n\nNeeche button pe click karo 👇", bot, reply_markup=start_keyboard())
 
@@ -284,12 +300,28 @@ async def handle_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.message.photo:
         fid = update.message.photo[-1].file_id; ftype = "photo"
     if fid:
-        code = str(len(FILES) + 1)
-        FILES[code] = {"id": fid, "type": ftype}
-        save_files()
-        link = f"https://t.me/{BOT_USERNAME}?start=file_{code}"
-        m = await update.message.reply_text(f"Here is your link (10 min me delete ho jayega, turant copy karo):\n{link}")
-        auto_del(bot, update.message.chat_id, m)
+        PENDING_BATCH.append({"id": fid, "type": ftype})
+        await send_temp_text(update.message, f"✅ Added to batch! Total: {len(PENDING_BATCH)} files\nAb aur bhejo ya /done likho link banane ke liye.", bot)
+
+async def done_batch(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    bot = context.bot
+    if update.effective_user.id != ADMIN_ID: return
+    if not PENDING_BATCH:
+        await send_temp_text(update.message, "Batch khaali hai! Pehle video/photo bhejo.", bot)
+        return
+    code = str(len(FILES) + 1)
+    FILES[code] = {"type": "batch", "items": list(PENDING_BATCH)}
+    save_files()
+    PENDING_BATCH.clear()
+    link = f"https://t.me/{BOT_USERNAME}?start=file_{code}"
+    m = await update.message.reply_text(f"✅ Batch Link Ready! ({len(FILES[code]['items'])} files)\n\nYaha hai tumhara ek hi link (10 min me delete ho jayega, turant copy karo):\n{link}")
+    auto_del(bot, update.message.chat_id, m)
+
+async def cancel_batch(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    bot = context.bot
+    if update.effective_user.id != ADMIN_ID: return
+    PENDING_BATCH.clear()
+    await send_temp_text(update.message, "❌ Batch cancel kar diya.", bot)
 
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     bot = context.bot
@@ -326,7 +358,7 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != ADMIN_ID: return
     total_users = len(USERS)
     premium_users = sum(1 for u in USERS.values() if u["premium_until"] > time.time())
-    await send_temp_text(update.message, f"📊 Stats:\nTotal Users: {total_users}\nPremium Users: {premium_users}\nTotal Files: {len(FILES)}", bot)
+    await send_temp_text(update.message, f"📊 Stats:\nTotal Users: {total_users}\nPremium Users: {premium_users}\nTotal Files: {len(FILES)}\nPending Batch: {len(PENDING_BATCH)}", bot)
 
 async def on_startup(app):
     asyncio.create_task(expiry_checker(app.bot))
@@ -345,11 +377,6 @@ def main():
     app.add_handler(CommandHandler("addpremium", addpremium))
     app.add_handler(CommandHandler("myplan", myplan))
     app.add_handler(CommandHandler("stats", stats))
-    app.add_handler(CallbackQueryHandler(check_join))
-    app.add_handler(MessageHandler(filters.VIDEO | filters.PHOTO, handle_file))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
-    app.post_init = on_startup
-    app.run_polling()
-
-if __name__ == "__main__":
-    main()
+    app.add_handler(CommandHandler("done", done_batch))
+    app.add_handler(CommandHandler("cancel", cancel_batch))
+    app.add_handler(MessageHandler(filters.VIDEO | filters.
