@@ -143,7 +143,7 @@ async def send_premium_link(bot, user_id, days):
     auto_del(bot, int(user_id), m)
     return link
     async def expiry_checker(bot):
-    while True:
+        while True:
         await asyncio.sleep(3600)
         now = time.time()
         for uid, u in list(USERS.items()):
