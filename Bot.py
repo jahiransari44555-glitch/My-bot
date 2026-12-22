@@ -3,7 +3,7 @@ from datetime import date
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
-
+, ChatMemberUpdatedHandler
 TOKEN = os.environ.get("TOKEN")
 BOT_USERNAME = "ULTIMATES_HUB_BOT"
 CHANNEL_ID = "@ULTIMATE_HUB_ZONE"
@@ -19,14 +19,12 @@ SETTINGS_FILE = "settings.json"
 FREE_LIMIT = 3
 REFER_NEED = 10
 GROUP_ID = -1004443382093
-def save_users():
-    GROUP_INVITE_CACHE = {}
-
-def get_my_group_link(user_id):
+GROUP_INVITE_CACHE = {}
+async def get_my_group_link(context, user_id):
     try:
         if user_id in GROUP_INVITE_CACHE:
             return GROUP_INVITE_CACHE[user_id]
-        invite = bot.create_chat_invite_link(GROUP_ID, name=f"ref_{user_id}")
+        invite = await context.bot.create_chat_invite_link(GROUP_ID, name=f"ref_{user_id}")
         GROUP_INVITE_CACHE[user_id] = invite.invite_link
         return invite.invite_link
     except Exception as e:
@@ -319,7 +317,30 @@ def main():
     app.add_handler(CallbackQueryHandler(check_join))
     app.add_handler(MessageHandler(filters.VIDEO | filters.PHOTO, handle_file))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
+    app.add_handler(ChatMemberUpdatedHandler(on_channel_join, ChatMemberUpdatedHandler.CHAT_MEMBER))
     app.run_polling()
-
+async def on_channel_join(update, context):
+    try:
+        member = update.chat_member
+        if member.chat.id != GROUP_ID:
+            return
+        if member.new_chat_member.status not in ["member", "administrator"]:
+            return
+        invite = member.invite_link
+        if not invite:
+            return
+        name = invite.name or ""
+        if not name.startswith("ref_"):
+            return
+        inviter_id = name.replace("ref_", "")
+        if inviter_id in USERS:
+            USERS[inviter_id]["referrals"] = USERS[inviter_id].get("referrals", 0) + 1
+            save_users()
+            try:
+                await context.bot.send_message(int(inviter_id), f"🎉 New referral! Friend joined group.\n📊 Your Referrals: {USERS[inviter_id]['referrals']}/{REFER_NEED}")
+            except:
+                pass
+    except Exception as e:
+        print("join error:", e)
 if __name__ == "__main__":
     main()
