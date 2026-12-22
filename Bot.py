@@ -1,4 +1,4 @@
-import os, json, threading, asyncio, time, random
+import os, json, threading, asyncio, time
 from datetime import date, datetime, timedelta
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
@@ -80,15 +80,9 @@ def plans_keyboard():
 def limit_text():
     return f"⚠️ Daily Limit Reached ⚠️\n\nYou have exhausted your free daily limit of {FREE_LIMIT} files.\nThis link requires premium access to view files.\n\nUpgrade now to unlock unlimited content!"
 def renew_keyboard():
-    return InlineKeyboardMarkup([
-        [InlineKeyboardButton("💳 Renew Now!!!", callback_data="get_premium")],
-        [InlineKeyboardButton("📺 Demo 1", url=DEMO_LINK_1), InlineKeyboardButton("📺 Demo 2", url=DEMO_LINK_2)],
-    ])
+    return InlineKeyboardMarkup([[InlineKeyboardButton("💳 Renew Now!!!", callback_data="get_premium")],[InlineKeyboardButton("📺 Demo 1", url=DEMO_LINK_1), InlineKeyboardButton("📺 Demo 2", url=DEMO_LINK_2)]])
 def start_keyboard():
-    return InlineKeyboardMarkup([
-        [InlineKeyboardButton("👑 My Plan", callback_data="myplan_btn"), InlineKeyboardButton("🌟 Get Premium", callback_data="get_premium")],
-        [InlineKeyboardButton("👥 Refer & Earn Free Premium", callback_data="refer")],
-    ])
+    return InlineKeyboardMarkup([[InlineKeyboardButton("👑 My Plan", callback_data="myplan_btn"), InlineKeyboardButton("🌟 Get Premium", callback_data="get_premium")],[InlineKeyboardButton("👥 Refer & Earn Free Premium", callback_data="refer")]])
 
 async def _del_one(bot, chat_id, msg_id):
     await asyncio.sleep(DELETE_AFTER)
@@ -148,8 +142,7 @@ async def send_premium_link(bot, user_id, days):
     m = await bot.send_message(chat_id=int(user_id), text=f"🎉 You got {days} days Premium!\nNow you can watch unlimited videos/photos.\n\n🌟 Premium Channel Join Link (1-time use, turant join karo):\n{link}\n\n⚠️ Ye link sirf 1 baar kaam karega, kisi ko forward mat karna.")
     auto_del(bot, int(user_id), m)
     return link
-
-async def expiry_checker(bot):
+    async def expiry_checker(bot):
     while True:
         await asyncio.sleep(3600)
         now = time.time()
@@ -161,7 +154,7 @@ async def expiry_checker(bot):
                 u["warn_3day"] = True
                 save_users()
                 try:
-                    await bot.send_message(chat_id=int(uid), text=f"⚠️ Subscription Expiry Alert! ⚠️\n\n━━━━━━━━━━━━━━━━━━\nYour premium access for the following channel(s) ⌛ will expire in less than 3 days:\n\n📺 {PREMIUM_CHANNEL_NAME}\n\n━━━━━━━━━━━━━━━━━━\n💡 Renew soon to continue enjoying premium features!", reply_markup=renew_keyboard())
+                    await bot.send_message(chat_id=int(uid), text=f"⚠️ Subscription Expiry Alert! ⚠️\n\nYour premium access for {PREMIUM_CHANNEL_NAME} will expire in less than 3 days.\n\n💡 Renew soon!", reply_markup=renew_keyboard())
                 except: pass
             if pu < now and not u.get("expiry_notified"):
                 u["expiry_notified"] = True
@@ -174,9 +167,6 @@ async def expiry_checker(bot):
                     await bot.unban_chat_member(chat_id=PREMIUM_CHANNEL_ID, user_id=int(uid))
                 except Exception as e:
                     print(f"Kick failed {uid}: {e}")
-                try:
-                    await bot.send_message(chat_id=ADMIN_ID, text=f"🔔 Premium Expired\nUser: {uid}\nUsko Premium Channel se nikal diya gaya.")
-                except: pass
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
@@ -191,12 +181,14 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 save_users()
                 ref_user = get_user(ref_id)
                 ref_user["referrals"] = ref_user.get("referrals", 0) + 1
-                ref_user["expiry_notified"] = False; ref_user["warn_3day"] = False
+                ref_user["expiry_notified"] = False
+                ref_user["warn_3day"] = False
                 save_users()
                 if ref_user["referrals"] >= REFER_NEED and not ref_user.get("refer_rewarded"):
                     ref_user["refer_rewarded"] = True
                     ref_user["premium_until"] = max(ref_user["premium_until"], time.time()) + 86400
-                    ref_user["expiry_notified"] = False; ref_user["warn_3day"] = False
+                    ref_user["expiry_notified"] = False
+                    ref_user["warn_3day"] = False
                     save_users()
                     try:
                         m = await bot.send_message(chat_id=int(ref_id), text=f"🎉 Congratulations! You referred {REFER_NEED} friends.\nYou got 1 Day Premium FREE!")
@@ -237,50 +229,57 @@ async def check_join(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             left_free = max(0, FREE_LIMIT - u["views"])
             m = await query.message.reply_text(f"You are Free User.\nFree views left today: {left_free}/{FREE_LIMIT}\n\nUpgrade to unlock unlimited!", reply_markup=limit_keyboard())
-        auto_del(bot, chat_id, m); return
+        auto_del(bot, chat_id, m)
+        return
     if data == "get_premium":
-        m = await query.message.reply_text("🌟 Choose Payment Method\n\nSelect How You Would Like To Pay For Premium Access", reply_markup=payment_method_keyboard())
-        auto_del(bot, chat_id, m); return
+        m = await query.message.reply_text("🌟 Choose Payment Method", reply_markup=payment_method_keyboard())
+        auto_del(bot, chat_id, m)
+        return
     if data == "upi_plans":
-        m = await query.message.reply_text("🌟 Choose A UPI Payment Plan\n\nSelect The Plan That Suits Your Needs", reply_markup=plans_keyboard())
-        auto_del(bot, chat_id, m); return
+        m = await query.message.reply_text("🌟 Choose A UPI Payment Plan", reply_markup=plans_keyboard())
+        auto_del(bot, chat_id, m)
+        return
     if data == "back_limit":
         m = await query.message.reply_text(limit_text(), reply_markup=limit_keyboard())
-        auto_del(bot, chat_id, m); return
+        auto_del(bot, chat_id, m)
+        return
     if data == "refer":
         link = f"https://t.me/{BOT_USERNAME}?start=ref_{uid}"
         refs = get_user(uid).get("referrals", 0)
-        m = await query.message.reply_text(f"👥 Refer Friends for Free Premium\n\nShare this link with your friends:\n{link}\n\nYour Referrals: {refs}/{REFER_NEED}\nRefer {REFER_NEED} friends and get 1 Day Premium FREE!")
-        auto_del(bot, chat_id, m); return
+        m = await query.message.reply_text(f"👥 Refer Friends for Free Premium\n\nShare this link:\n{link}\n\nYour Referrals: {refs}/{REFER_NEED}")
+        auto_del(bot, chat_id, m)
+        return
     if data == "paid":
-        m = await query.message.reply_text(f"✅ Thank you!\n\nPlease send your payment screenshot to {ADMIN_USERNAME}.\nYour Premium will be activated after verification.\n\nYour User ID: {uid}")
+        m = await query.message.reply_text(f"✅ Thank you!\n\nPlease send your payment screenshot to {ADMIN_USERNAME}.\nYour User ID: {uid}")
         auto_del(bot, chat_id, m)
         try:
-            m2 = await bot.send_message(chat_id=ADMIN_ID, text=f"🔔 New Payment Claim\nUser: {uid}\nName: {query.from_user.first_name}\nUser ne 'I've Paid' dabaya hai. Screenshot check karo.")
+            m2 = await bot.send_message(chat_id=ADMIN_ID, text=f"🔔 New Payment Claim\nUser: {uid}\nName: {query.from_user.first_name}")
             auto_del(bot, ADMIN_ID, m2)
         except: pass
         return
     if data.startswith("plan_"):
         p = PLANS[data]
         txn = f"INSTA-{uid}_{int(time.time())}"
-        text = f"✦ PREMIUM PAYMENT\n\n▫️ AMOUNT: ₹{p['price']}\n≡ VALIDITY: {p['validity']}\n▫️ TRANSACTION:\n{txn}\n\n≡ SCAN THIS QR WITH ANY UPI APP TO PAY.\n\n≡ IF YOU ARE NOT ABLE TO PAY IN THIS QR CODE PLEASE TRY WITH PAYTM, PHONEPAY OR ANY OTHER UPI APP, YOU MAY FACE ISSUE WITH GOOGLE PAY APP\n\n✦ ONCE PAID, TAP 'I'VE PAID BUTTON' BELOW\n≡ THIS QR WILL EXPIRE IN 5 MINUTES"
+        text = f"✦ PREMIUM PAYMENT\n\n▫️ AMOUNT: ₹{p['price']}\n≡ VALIDITY: {p['validity']}\n▫️ TRANSACTION:\n{txn}\n\n✦ ONCE PAID, TAP 'I'VE PAID BUTTON' BELOW"
         kb = InlineKeyboardMarkup([[InlineKeyboardButton("✅ I've Paid", callback_data="paid")],[InlineKeyboardButton("📞 Contact Support", url=ADMIN_LINK)]])
         if SETTINGS.get("qr_id"):
             m = await query.message.reply_photo(photo=SETTINGS["qr_id"], caption=text, reply_markup=kb)
         else:
             m = await query.message.reply_text(text + f"\n\nUPI ID: {UPI_ID}", reply_markup=kb)
-        auto_del(bot, chat_id, m); return
-    if data == "check_joined":
-        m = await query.message.reply_text("Joined ✅ Now send photo, I will make link.")
-        auto_del(bot, chat_id, m); return
+        auto_del(bot, chat_id, m)
+        return
     if data.startswith("check_"):
         fid = data.replace("check_", "")
         try:
             member = await bot.get_chat_member(CHANNEL_ID, uid)
             if member.status in ["left", "kicked"]:
-                m = await query.message.reply_text("Please join channel first!"); auto_del(bot, chat_id, m); return
+                m = await query.message.reply_text("Please join channel first!")
+                auto_del(bot, chat_id, m)
+                return
         except:
-            m = await query.message.reply_text("Please join channel first!"); auto_del(bot, chat_id, m); return
+            m = await query.message.reply_text("Please join channel first!")
+            auto_del(bot, chat_id, m)
+            return
         await send_file_to_user(query.message, fid, uid, bot)
 
 async def handle_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -292,16 +291,19 @@ async def handle_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if update.message.photo:
             SETTINGS["qr_id"] = update.message.photo[-1].file_id
             save_settings()
-            await send_temp_text(update.message, "✅ QR Code set ho gaya! Ab user ko plan dabane pe ye QR dikhega.", bot)
+            await send_temp_text(update.message, "✅ QR Code set ho gaya!", bot)
             return
-    fid = None; ftype = None
+    fid = None
+    ftype = None
     if update.message.video:
-        fid = update.message.video.file_id; ftype = "video"
+        fid = update.message.video.file_id
+        ftype = "video"
     if update.message.photo:
-        fid = update.message.photo[-1].file_id; ftype = "photo"
+        fid = update.message.photo[-1].file_id
+        ftype = "photo"
     if fid:
         PENDING_BATCH.append({"id": fid, "type": ftype})
-        await send_temp_text(update.message, f"✅ Added to batch! Total: {len(PENDING_BATCH)} files\nAb aur bhejo ya /done likho link banane ke liye.", bot)
+        await send_temp_text(update.message, f"✅ Added to batch! Total: {len(PENDING_BATCH)} files\nAb aur bhejo ya /done likho.", bot)
 
 async def done_batch(update: Update, context: ContextTypes.DEFAULT_TYPE):
     bot = context.bot
@@ -314,7 +316,7 @@ async def done_batch(update: Update, context: ContextTypes.DEFAULT_TYPE):
     save_files()
     PENDING_BATCH.clear()
     link = f"https://t.me/{BOT_USERNAME}?start=file_{code}"
-    m = await update.message.reply_text(f"✅ Batch Link Ready! ({len(FILES[code]['items'])} files)\n\nYaha hai tumhara ek hi link (10 min me delete ho jayega, turant copy karo):\n{link}")
+    m = await update.message.reply_text(f"✅ Batch Link Ready! ({len(FILES[code]['items'])} files)\n\nYaha hai tumhara ek hi link:\n{link}")
     auto_del(bot, update.message.chat_id, m)
 
 async def cancel_batch(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -332,15 +334,18 @@ async def addpremium(update: Update, context: ContextTypes.DEFAULT_TYPE):
     bot = context.bot
     if update.effective_user.id != ADMIN_ID: return
     try:
-        target = str(context.args[0]); days = int(context.args[1])
+        target = str(context.args[0])
+        days = int(context.args[1])
     except:
-        await send_temp_text(update.message, "Use: /addpremium <user_id> <days>", bot); return
+        await send_temp_text(update.message, "Use: /addpremium <user_id> <days>", bot)
+        return
     u = get_user(target)
     base = max(u["premium_until"], time.time())
     u["premium_until"] = base + days*86400
-    u["expiry_notified"] = False; u["warn_3day"] = False
+    u["expiry_notified"] = False
+    u["warn_3day"] = False
     save_users()
-    await send_temp_text(update.message, f"✅ User {target} ko {days} din Premium de diya!\nAb usko 1-time Premium Channel link bhej raha hu.", bot)
+    await send_temp_text(update.message, f"✅ User {target} ko {days} din Premium de diya!", bot)
     await send_premium_link(bot, target, days)
 
 async def myplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -351,7 +356,7 @@ async def myplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await send_temp_text(update.message, f"👑 You are Premium User!\nTime Left: {premium_left(uid)}", bot)
     else:
         left_free = max(0, FREE_LIMIT - u["views"])
-        await send_temp_text(update.message, f"You are Free User.\nFree views left today: {left_free}/{FREE_LIMIT}\n\nUpgrade to unlock unlimited!", bot)
+        await send_temp_text(update.message, f"You are Free User.\nFree views left today: {left_free}/{FREE_LIMIT}", bot)
 
 async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     bot = context.bot
@@ -379,4 +384,12 @@ def main():
     app.add_handler(CommandHandler("stats", stats))
     app.add_handler(CommandHandler("done", done_batch))
     app.add_handler(CommandHandler("cancel", cancel_batch))
-    app.add_handler(MessageHandler(filters.VIDEO | filters.
+    app.add_handler(CallbackQueryHandler(check_join))
+    app.add_handler(MessageHandler(filters.VIDEO, handle_file))
+    app.add_handler(MessageHandler(filters.PHOTO, handle_file))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
+    app.post_init = on_startup
+    app.run_polling()
+
+if __name__ == "__main__":
+    main()
