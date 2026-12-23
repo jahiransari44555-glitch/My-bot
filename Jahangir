@@ -177,7 +177,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         data["premium"][target] = {"type": "month", "expiry": time.time() + days*24*3600, "bought": time.time(), "plan": plan.get("plan")}
         if target in data["pending"]: del data["pending"][target]
         save_data(data)
-        await query.edit_message_text(f"✅ Approved! Premium given to User {target}.")
+                await query.edit_message_caption(f"✅ Approved! Premium given to User {target}.")
         try:
             await context.bot.send_message(chat_id=int(target), text=f"🎉 Congratulations! Your Premium is Activated 💎\nPlan: {plan.get('plan')}\nAccess: {days} Days\n\n👇 Your Premium Channels:\n{DEMO_LINK_1}\n{DEMO_LINK_2}\n\nJoin now!")
         except: pass
