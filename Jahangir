@@ -1,264 +1,160 @@
 import os
 import json
 import time
+import threading
 import asyncio
 import logging
+from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ContextTypes, filters
+from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
+
+# --- Flask Keep Alive for Render ---
+flask_app = Flask(__name__)
+@flask_app.route('/')
+def home():
+    return "Bot is running"
+
+# --- Config ---
+TOKEN = os.environ.get("BOT_TOKEN")
+ADMIN_ID = 7823590352
+DATA_FILE = "data.json"
 
 logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
-TOKEN = os.environ.get("BOT_TOKEN")
-ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
-UPI_ID = os.environ.get("UPI_ID", "your-upi@upi")
-PREMIUM_LINK = "https://t.me/+dUxYF9T0BotjMDU9"
-DEMO_1 = "https://t.me/+49jBwk9tbzI1MDM1"
-DEMO_2 = "https://t.me/+dUxYF9T0BotjMDU9"
-GROUP_LINK = "https://t.me/+IPnoFgpKC5VlN2Jl"
-GROUP_ID = int(os.environ.get("GROUP_ID", "0"))
-
-USERS_FILE = "users.json"
-BATCHES_FILE = "batches.json"
-
-def load_json(f):
-    if os.path.exists(f):
-        try:
-            with open(f) as x: return json.load(x)
-        except: return {}
-    return {}
-
-def save_json(f, data):
-    with open(f, "w") as x: json.dump(data, x, indent=2)
-
-USERS = load_json(USERS_FILE)
-BATCHES = load_json(BATCHES_FILE)
-
-def get_user(uid):
-    uid = str(uid)
-    if uid not in USERS:
-        USERS[uid] = {"premium_until": 0, "warn_3day": False, "expiry_notified": False, "paid": False}
-        save_json(USERS_FILE, USERS)
-    return USERS[uid]
-
-def is_premium(uid):
-    return get_user(uid)["premium_until"] > time.time()
-
-def main_keyboard():
-    kb = [
-        [InlineKeyboardButton("Buy Membership", callback_data="buy")],
-        [InlineKeyboardButton("Check", callback_data="check")],
-        [InlineKeyboardButton("Demo", callback_data="demo")]
-    ]
-    return InlineKeyboardMarkup(kb)
-
-def plans_keyboard():
-    kb = [
-        [InlineKeyboardButton("1 Day - Rs.39", callback_data="p_1_39")],
-        [InlineKeyboardButton("1 Month - Rs.199", callback_data="p_30_199")],
-        [InlineKeyboardButton("3 Months - Rs.499", callback_data="p_90_499")],
-        [InlineKeyboardButton("12 Months - Rs.1200", callback_data="p_365_1200")],
-        [InlineKeyboardButton("Back", callback_data="back")]
-    ]
-    return InlineKeyboardMarkup(kb)
-
-async def auto_del(msg):
-    await asyncio.sleep(600)
-    try: await msg.delete()
-    except: pass
-
-async def start(update: Update, context):
-    u = update.effective_user
-    get_user(u.id)
-    txt = (
-        "⭐ Exclusive Video Archive\n\n"
-        "Gain full entry to top-tier media, "
-        "private collections, and instant "
-        "updates in a safe and organized "
-        "space.\n\n"
-        "Managed by: @ULTIMATE_HUB_OWNER ✅"
-    )
-    if update.message:
-        m = await update.message.reply_text(txt, reply_markup=main_keyboard())
-        asyncio.create_task(auto_del(m))
-    else:
-        q = update.callback_query
-        await q.answer()
-        await q.edit_message_text(txt, reply_markup=main_keyboard())
-
-async def send_batch_files(context, uid, bid):
-    batch = BATCHES.get(bid, [])
-    if not batch:
-        await context.bot.send_message(uid, "Link expired / not found.")
-        return
-    await context.bot.send_message(uid, f"📦 Sending {len(batch)} files...")
-    for item in batch:
-        try:
-            if item["type"] == "photo":
-                await context.bot.send_photo(uid, item["id"])
-            else:
-                await context.bot.send_video(uid, item["id"])
-            await asyncio.sleep(0.5)
-        except: pass
-
-async def start_with_batch(update: Update, context):
-    if context.args and context.args[0].startswith("batch_"):
-        bid = context.args[0].replace("batch_", "")
-        uid = update.effective_user.id
-        context.user_data["pending_batch"] = bid
-        if not is_premium(uid):
-            await update.message.reply_text("❌ This link is only for Premium members. Please buy Membership first.", reply_markup=main_keyboard())
-            return
-        try:
-            member = await context.bot.get_chat_member(GROUP_ID, uid)
-            if member.status in ["left", "kicked"]:
-                kb = [
-                    [InlineKeyboardButton("Join Group", url=GROUP_LINK)],
-                    [InlineKeyboardButton("Verify ✅", callback_data=f"verify_{bid}")]
-                ]
-                await update.message.reply_text("Please join our Group to get files.", reply_markup=InlineKeyboardMarkup(kb))
-                return
-        except:
-            pass
-        await send_batch_files(context, uid, bid)
-        return
-    await start(update, context)
-
-async def verify_handler(update, context):
-    q = update.callback_query
-    await q.answer()
-    bid = q.data.replace("verify_", "")
-    uid = q.from_user.id
+# --- Data ---
+def load_data():
+    if not os.path.exists(DATA_FILE):
+        return {"users": {}, "admins": [ADMIN_ID], "banned": [], "broadcast": None}
     try:
-        member = await context.bot.get_chat_member(GROUP_ID, uid)
-        if member.status in ["left", "kicked"]:
-            await q.answer("Please join Group first!", show_alert=True)
-            return
+        with open(DATA_FILE, "r") as f:
+            return json.load(f)
     except:
-        await q.answer("Bot is not admin in Group. Add bot as admin.", show_alert=True)
+        return {"users": {}, "admins": [ADMIN_ID], "banned": [], "broadcast": None}
+
+def save_data(data):
+    with open(DATA_FILE, "w") as f:
+        json.dump(data, f, indent=2)
+
+data = load_data()
+
+def is_admin(user_id):
+    return user_id == ADMIN_ID or user_id in data.get("admins", [])
+
+def get_user_status(user_id):
+    if user_id == ADMIN_ID:
+        return "👑 Owner"
+    elif user_id in data.get("admins", []):
+        return "🛡️ Admin"
+    else:
+        return "👤 User"
+
+# --- Start ---
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    uid = str(user.id)
+    if uid not in data["users"]:
+        data["users"][uid] = {"name": user.first_name, "username": user.username, "joined": time.time()}
+        save_data(data)
+    if user.id in data.get("banned", []):
+        await update.message.reply_text("❌ Aap banned ho.")
         return
-    await q.edit_message_text("✅ Verified! Sending files...")
-    await send_batch_files(context, uid, bid)
+    keyboard = [
+        [InlineKeyboardButton("🆔 My ID", callback_data="myid")],
+        [InlineKeyboardButton("ℹ️ Help", callback_data="help")],
+    ]
+    if is_admin(user.id):
+        keyboard.append([InlineKeyboardButton("🛡️ Admin Panel", callback_data="admin")])
+    await update.message.reply_text(
+        f"👋 Hello {user.first_name}!\n\n{get_user_status(user.id)}\n\nBot chal raha hai ✅\nNeeche se option chuno:",
+        reply_markup=InlineKeyboardMarkup(keyboard)
+    )
 
-async def button_handler(update, context):
-    q = update.callback_query
-    await q.answer()
-    data = q.data
-    uid = q.from_user.id
-    if data == "buy":
-        await q.edit_message_text("Select Subscription Plan\n\nChoose your plan:", reply_markup=plans_keyboard())
-    elif data == "check":
-        u = get_user(uid)
-        left = u["premium_until"] - time.time()
-        if left > 0:
-            days = int(left // 86400)
-            hours = int((left % 86400) // 3600)
-            txt = f"✅ Premium Active!\n\nLeft: {days} Days {hours} Hours"
-        else:
-            txt = "❌ No Premium.\n\nBuy Membership to get access!"
-        await q.edit_message_text(txt, reply_markup=main_keyboard())
-    elif data == "demo":
-        txt = f"🎬 Premium Demo\n\nDemo 1:\n{DEMO_1}\n\nDemo 2:\n{DEMO_2}"
-        await q.edit_message_text(txt, reply_markup=main_keyboard())
-    elif data == "back":
-        await start(update, context)
-    elif data.startswith("p_"):
-        parts = data.split("_")
-        days = int(parts[1]); price = parts[2]
-        context.user_data["days"] = days
-        context.user_data["price"] = price
-        txt = f"Plan: {days} Days\nPrice: Rs.{price}\n\nPay on UPI:\n{UPI_ID}\n\nSend screenshot after payment."
-        kb = [[InlineKeyboardButton("Back", callback_data="buy")]]
-        await q.edit_message_text(txt, reply_markup=InlineKeyboardMarkup(kb))
+async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("📖 Help:\n/start - Start bot\n/id - Apni ID dekho\n/admin - Admin Panel (admin only)\n/help - Ye message")
 
-async def handle_media(update: Update, context):
-    msg = update.message
-    uid = msg.from_user.id
-    if uid == ADMIN_ID:
-        batch = context.user_data.get("batch", [])
-        file_id = None; ftype = None
-        if msg.photo:
-            file_id = msg.photo[-1].file_id; ftype = "photo"
-        elif msg.video:
-            file_id = msg.video.file_id; ftype = "video"
-        if file_id:
-            batch.append({"id": file_id, "type": ftype})
-            context.user_data["batch"] = batch
-            kb = [[InlineKeyboardButton(f"Done ✅ ({len(batch)} files)", callback_data="batch_done")]]
-            m = await msg.reply_text(f"Added: {len(batch)} files\nSend more or press Done.", reply_markup=InlineKeyboardMarkup(kb))
-            asyncio.create_task(auto_del(m))
-            return
-    if msg.photo:
-        if "days" not in context.user_data:
-            m = await msg.reply_text("Please select a plan from Buy Membership first.")
-            asyncio.create_task(auto_del(m))
-            return
-        days = context.user_data["days"]; price = context.user_data["price"]
-        file_id = msg.photo[-1].file_id
-        kb = [[InlineKeyboardButton("✅ Approve", callback_data=f"ap_{uid}_{days}"), InlineKeyboardButton("❌ Reject", callback_data=f"rj_{uid}")]]
-        await context.bot.send_photo(ADMIN_ID, file_id, caption=f"New Payment\nUser: {uid}\nPlan: {days} Days\nPrice: Rs.{price}", reply_markup=InlineKeyboardMarkup(kb))
-        m = await msg.reply_text("Screenshot sent to Admin. Please wait.")
-        asyncio.create_task(auto_del(m))
+async def id_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(f"🆔 Tumhari ID: `{update.effective_user.id}`", parse_mode="Markdown")
 
-async def batch_done_handler(update, context):
-    q = update.callback_query
-    await q.answer()
-    batch = context.user_data.get("batch", [])
-    if not batch:
-        await q.edit_message_text("No files found.")
+async def stats_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
         return
-    bid = str(int(time.time()))
-    BATCHES[bid] = batch
-    save_json(BATCHES_FILE, BATCHES)
-    context.user_data["batch"] = []
-    bot_user = (await context.bot.get_me()).username
-    link = f"https://t.me/{bot_user}?start=batch_{bid}"
-    txt = f"✅ Batch Ready!\nTotal: {len(batch)} files\nLink:\n{link}"
-    await context.bot.send_message(ADMIN_ID, txt)
-    await q.edit_message_text(txt)
+    await update.message.reply_text(f"📊 Stats:\nTotal Users: {len(data['users'])}\nAdmins: {len(data['admins'])}\nBanned: {len(data['banned'])}")
 
-async def admin_action(update, context):
-    q = update.callback_query
-    await q.answer()
-    data = q.data
-    if data.startswith("ap_"):
-        _, uid, days = data.split("_")
-        uid = int(uid); days = int(days)
-        u = get_user(uid)
-        base = max(u["premium_until"], time.time())
-        u["premium_until"] = base + days*86400
-        u["paid"] = True
-        save_json(USERS_FILE, USERS)
-        await q.edit_message_caption(f"Approved ✅ User: {uid} Plan: {days} Days")
-        await context.bot.send_message(uid, f"✅ Approved!\nPremium Link:\n{PREMIUM_LINK}")
-    elif data.startswith("rj_"):
-        uid = int(data.split("_")[1])
-        await q.edit_message_caption(f"Rejected ❌ User: {uid}")
-        await context.bot.send_message(uid, "❌ Payment Rejected. Contact Admin @ULTIMATE_HUB_OWNER")
+# --- Admin Panel ---
+async def admin_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    if not is_admin(user_id):
+        await update.message.reply_text("❌ Sirf admin!")
+        return
+    keyboard = [
+        [InlineKeyboardButton("📊 Stats", callback_data="stats")],
+        [InlineKeyboardButton("📢 Broadcast", callback_data="broadcast")],
+        [InlineKeyboardButton("👥 Users List", callback_data="users")],
+        [InlineKeyboardButton("⬅️ Back", callback_data="back")],
+    ]
+    text = f"🛡️ Admin Panel\n\n{get_user_status(user_id)}"
+    if update.callback_query:
+        await update.callback_query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard))
+    else:
+        await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard))
 
-async def check_expiry(context):
-    now = time.time()
-    for uid, u in list(USERS.items()):
-        until = u.get("premium_until", 0)
-        if until == 0: continue
-        left = until - now
-        if 0 < left <= 3*86400 and not u.get("warn_3day"):
-            u["warn_3day"] = True; save_json(USERS_FILE, USERS)
-            try: await context.bot.send_message(int(uid), "⚠️ Your Premium will expire in 3 days. Please renew to continue access.")
-            except: pass
-        if left <= 0 and not u.get("expiry_notified"):
-            u["expiry_notified"] = True; u["warn_3day"] = False; save_json(USERS_FILE, USERS)
-            try: await context.bot.send_message(int(uid), "❌ Your Plan has Expired. Please buy Membership again to continue.")
-            except: pass
+async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    if query.data == "myid":
+        await query.edit_message_text(f"🆔 Tumhari ID: `{query.from_user.id}`", parse_mode="Markdown")
+    elif query.data == "help":
+        await query.edit_message_text("📖 Help:\n/start - Start\n/id - ID\n/admin - Admin Panel")
+    elif query.data == "admin":
+        await admin_panel(update, context)
+    elif query.data == "stats":
+        await query.edit_message_text(f"📊 Stats:\nTotal Users: {len(data['users'])}\nAdmins: {len(data['admins'])}\nBanned: {len(data['banned'])}")
+    elif query.data == "users":
+        users = list(data["users"].keys())[:20]
+        await query.edit_message_text("👥 Users:\n" + "\n".join(users))
+    elif query.data == "broadcast":
+        context.user_data["waiting_broadcast"] = True
+        await query.edit_message_text("📢 Broadcast ke liye message bhejo:")
+    elif query.data == "back":
+        await query.edit_message_text("👋 Main Menu - /start dabao")
 
+# --- Messages ---
+async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    if user.id in data.get("banned", []):
+        return
+    if context.user_data.get("waiting_broadcast") and is_admin(user.id):
+        context.user_data["waiting_broadcast"] = False
+        count = 0
+        for uid in list(data["users"].keys()):
+            try:
+                await context.bot.send_message(chat_id=int(uid), text=update.message.text)
+                count += 1
+            except:
+                pass
+        await update.message.reply_text(f"✅ Broadcast ho gaya! {count} users ko bheja.")
+        return
+    await update.message.reply_text("Message mil gaya ✅ /start dabao menu ke liye.")
+
+# --- Main ---
 def main():
+    if not TOKEN:
+        print("ERROR: BOT_TOKEN nahi mila! Render Env me set karo.")
+        return
+    port = int(os.environ.get("PORT", 10000))
+    threading.Thread(target=lambda: flask_app.run(host="0.0.0.0", port=port), daemon=True).start()
+
     app = Application.builder().token(TOKEN).build()
-    app.add_handler(CommandHandler("start", start_with_batch))
-    app.add_handler(CallbackQueryHandler(button_handler, pattern="^(buy|check|demo|back|p_.*)$"))
-    app.add_handler(CallbackQueryHandler(batch_done_handler, pattern="^batch_done$"))
-    app.add_handler(CallbackQueryHandler(verify_handler, pattern="^verify_"))
-    app.add_handler(CallbackQueryHandler(admin_action, pattern="^(ap_|rj_)"))
-    app.add_handler(MessageHandler(filters.PHOTO | filters.VIDEO, handle_media))
-    app.job_queue.run_repeating(check_expiry, interval=3600, first=10)
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("help", help_cmd))
+    app.add_handler(CommandHandler("id", id_cmd))
+    app.add_handler(CommandHandler("stats", stats_cmd))
+    app.add_handler(CommandHandler("admin", admin_panel))
+    app.add_handler(CallbackQueryHandler(button_handler))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
+
+    print("Bot Started...")
     asyncio.set_event_loop(asyncio.new_event_loop())
     app.run_polling()
 
