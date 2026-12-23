@@ -166,6 +166,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         upi_link = f"upi://pay?pa={UPI_ID}&pn=UltimateHub&am={price}&cu=INR&tn={order_id}"
         qr = qrcode.make(upi_link)
         bio = io.BytesIO()
+        bio.name = "qr.png"
         qr.save(bio, format="PNG")
         bio.seek(0)
         await query.message.reply_photo(
