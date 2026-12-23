@@ -152,16 +152,21 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "👇 Select your plan",
             reply_markup=InlineKeyboardMarkup(kb)
         )
-    elif d == "my_premium":
-        if is_premium(user.id):
-            await query.answer("✅ You are Premium! 💎", show_alert=True)
-        else:
-            await query.answer("❌ You are not Premium. Press Buy Membership.", show_alert=True)
-    elif d.startswith("plan_"):
+        elif d.startswith("plan_"):
         plans = {"plan_49": (49, "1 Day", 1), "plan_199": (199, "1 Month", 30), "plan_499": (499, "3 Months", 90), "plan_1200": (1200, "12 Months", 365)}
         price, plan, days = plans.get(d, (49, "1 Day", 1))
         order_id = make_order_id()
         context.user_data["pending_plan"] = {"price": price, "plan": plan, "days": days, "order_id": order_id}
+        upi_link = f"upi://pay?pa={UPI_ID}&pn=UltimateHub&am={price}&cu=INR&tn={order_id}"
+        await query.edit_message_text(
+            f"💰 {plan} Premium - Rs.{price}\n\n"
+            f"Amount: {price} INR\n"
+            f"Access: {days} Days\n"
+            f"Order ID: {order_id}\n\n"
+            f"Pay to this UPI:\n{UPI_ID}\n\n"
+            f"After payment, send screenshot here.",
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Pay Now (UPI App)", url=upi_link)]])
+        )
                 # QR Generate via Link
         upi_link = f"upi://pay?pa={UPI_ID}&pn=UltimateHub&am={price}&cu=INR&tn={order_id}"
         import urllib.parse
