@@ -6,8 +6,6 @@ import string
 import threading
 import asyncio
 import logging
-import io
-import qrcode
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
@@ -53,9 +51,8 @@ def get_status(uid):
     if uid in data.get("admins", []):
         return "🛡️ Admin"
     prem = data.get("premium", {}).get(str(uid))
-    if prem:
-        if prem.get("expiry", 0) > time.time():
-            return "💎 Premium"
+    if prem and prem.get("expiry", 0) > time.time():
+        return "💎 Premium"
     return "👤 User"
 
 def is_premium(uid):
@@ -146,13 +143,18 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "📂 Category: LETEST LEAK/SN@P/INSTA\n\n"
             "✨ Unlock Premium Videos\n\n"
             "For 1 Day\n✅ 49\n\n"
-            "For 1 Month (SILVER TIER) ⚪\n✅ 199\n\n"
-            "For 3 Months (GOLD TIER) 👑\n✅ 499\n\n"
-            "For 12 Months (DIAMOND TIER) 💎\n✅ 1200\n\n"
+            "For 1 Month (SILVER TIER)\n✅ 199\n\n"
+            "For 3 Months (GOLD TIER)\n✅ 499\n\n"
+            "For 12 Months (DIAMOND TIER)\n✅ 1200\n\n"
             "👇 Select your plan",
             reply_markup=InlineKeyboardMarkup(kb)
         )
-        elif d.startswith("plan_"):
+    elif d == "my_premium":
+        if is_premium(user.id):
+            await query.answer("✅ You are Premium! 💎", show_alert=True)
+        else:
+            await query.answer("❌ You are not Premium. Press Buy Membership.", show_alert=True)
+    elif d.startswith("plan_"):
         plans = {"plan_49": (49, "1 Day", 1), "plan_199": (199, "1 Month", 30), "plan_499": (499, "3 Months", 90), "plan_1200": (1200, "12 Months", 365)}
         price, plan, days = plans.get(d, (49, "1 Day", 1))
         order_id = make_order_id()
@@ -167,23 +169,6 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"After payment, send screenshot here.",
             reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Pay Now (UPI App)", url=upi_link)]])
         )
-                # QR Generate via Link
-        upi_link = f"upi://pay?pa={UPI_ID}&pn=UltimateHub&am={price}&cu=INR&tn={order_id}"
-        import urllib.parse
-        qr_url = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=" + urllib.parse.quote(upi_link)
-        await query.message.reply_photo(
-            photo=qr_url,
-            caption=f"Scan QR to Pay:\n\n"
-                    f"Amount: {price} INR\n"
-                    f"Access: {days} Days\n"
-                    f"Order ID: {order_id}\n\n"
-                    f"Pay using any UPI app like Google Pay, PhonePe, Paytm etc.\n\n"
-                    f"• This QR is valid for 5 minutes\n"
-                    f"• Send payment screenshot here after payment\n"
-                    f"• Premium channel link will be sent instantly after approval",
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("💳 Pay Now (UPI App)", url=upi_link)]])
-        )
-        await query.edit_message_text(f"💰 {plan} - ₹{price}\nOrder ID: {order_id}\n\nQR Code upar bhej diya hai 👆\nScan karke pay karo, fir screenshot yaha bhejo.")
     elif d.startswith("approve_"):
         if not is_admin(user.id): return
         target = d.split("_")[1]
@@ -194,7 +179,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         save_data(data)
         await query.edit_message_text(f"✅ Approved! Premium given to User {target}.")
         try:
-            await context.bot.send_message(chat_id=int(target), text=f"🎉 Congratulations! Your Premium is Activated 💎\nPlan: {plan.get('plan')}\nAccess: {days} Days\n\n👇 Your Premium Channels:\n🔗 {DEMO_LINK_1}\n🔗 {DEMO_LINK_2}\n\nJoin now!")
+            await context.bot.send_message(chat_id=int(target), text=f"🎉 Congratulations! Your Premium is Activated 💎\nPlan: {plan.get('plan')}\nAccess: {days} Days\n\n👇 Your Premium Channels:\n{DEMO_LINK_1}\n{DEMO_LINK_2}\n\nJoin now!")
         except: pass
     elif d.startswith("reject_"):
         if not is_admin(user.id): return
@@ -235,7 +220,7 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("❌ Reject", callback_data=f"reject_{user.id}")],
     ])
     try:
-        await context.bot.send_photo(chat_id=ADMIN_ID, photo=update.message.photo[-1].file_id, caption=f"🧾 New Payment!\nUser: {user.first_name} (@{user.username})\nID: {user.id}\nPlan: {pending['plan']} - ₹{pending['price']}\nOrder ID: {pending.get('order_id')}", reply_markup=kb)
+        await context.bot.send_photo(chat_id=ADMIN_ID, photo=update.message.photo[-1].file_id, caption=f"🧾 New Payment!\nUser: {user.first_name} (@{user.username})\nID: {user.id}\nPlan: {pending['plan']} - Rs.{pending['price']}\nOrder ID: {pending.get('order_id')}", reply_markup=kb)
     except Exception as e:
         print(e)
     context.user_data["pending_plan"] = None
