@@ -162,15 +162,12 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         price, plan, days = plans.get(d, (49, "1 Day", 1))
         order_id = make_order_id()
         context.user_data["pending_plan"] = {"price": price, "plan": plan, "days": days, "order_id": order_id}
-        # QR Generate
+                # QR Generate via Link
         upi_link = f"upi://pay?pa={UPI_ID}&pn=UltimateHub&am={price}&cu=INR&tn={order_id}"
-        qr = qrcode.make(upi_link)
-        bio = io.BytesIO()
-        bio.name = "qr.png"
-        qr.save(bio, format="PNG")
-        bio.seek(0)
+        import urllib.parse
+        qr_url = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=" + urllib.parse.quote(upi_link)
         await query.message.reply_photo(
-            photo=bio,
+            photo=qr_url,
             caption=f"Scan QR to Pay:\n\n"
                     f"Amount: {price} INR\n"
                     f"Access: {days} Days\n"
