@@ -1,36 +1,42 @@
 import os
 import json
 import time
+import random
+import string
 import threading
 import asyncio
 import logging
+import io
+import qrcode
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
 
-# --- Flask Keep Alive for Render ---
 flask_app = Flask(__name__)
 @flask_app.route('/')
 def home():
     return "Bot is running"
 
-# --- Config ---
 TOKEN = os.environ.get("BOT_TOKEN")
 ADMIN_ID = 9162015834
+UPI_ID = "myselfluffy@ptyes"
+OWNER_USERNAME = "ULTIMATE_HUB_OWNER"
+DEMO_LINK_1 = "https://t.me/+49jBwk9tbzI1MDM1"
+DEMO_LINK_2 = "https://t.me/+dUxYF9T0BotjMDU9"
 DATA_FILE = "data.json"
-
 logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 
-# --- Data ---
 def load_data():
     if not os.path.exists(DATA_FILE):
-        return {"users": {}, "admins": [ADMIN_ID], "banned": [], "broadcast": None}
+        return {"users": {}, "admins": [ADMIN_ID], "banned": [], "premium": {}, "pending": {}}
     try:
         with open(DATA_FILE, "r") as f:
-            return json.load(f)
+            d = json.load(f)
+            if "premium" not in d: d["premium"] = {}
+            if "pending" not in d: d["pending"] = {}
+            return d
     except:
-        return {"users": {}, "admins": [ADMIN_ID], "banned": [], "broadcast": None}
+        return {"users": {}, "admins": [ADMIN_ID], "banned": [], "premium": {}, "pending": {}}
 
 def save_data(data):
     with open(DATA_FILE, "w") as f:
@@ -38,18 +44,28 @@ def save_data(data):
 
 data = load_data()
 
-def is_admin(user_id):
-    return user_id == ADMIN_ID or user_id in data.get("admins", [])
+def is_admin(uid):
+    return uid == ADMIN_ID or uid in data.get("admins", [])
 
-def get_user_status(user_id):
-    if user_id == ADMIN_ID:
+def get_status(uid):
+    if uid == ADMIN_ID:
         return "👑 Owner"
-    elif user_id in data.get("admins", []):
+    if uid in data.get("admins", []):
         return "🛡️ Admin"
-    else:
-        return "👤 User"
+    prem = data.get("premium", {}).get(str(uid))
+    if prem:
+        if prem.get("expiry", 0) > time.time():
+            return "💎 Premium"
+    return "👤 User"
 
-# --- Start ---
+def is_premium(uid):
+    prem = data.get("premium", {}).get(str(uid))
+    if not prem: return False
+    return prem.get("expiry", 0) > time.time()
+
+def make_order_id():
+    return ''.join(random.choices(string.digits, k=7)) + ''.join(random.choices(string.ascii_uppercase, k=1)) + ''.join(random.choices(string.digits, k=4))
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     uid = str(user.id)
@@ -57,43 +73,42 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         data["users"][uid] = {"name": user.first_name, "username": user.username, "joined": time.time()}
         save_data(data)
     if user.id in data.get("banned", []):
-        await update.message.reply_text("❌ Aap banned ho.")
+        await update.message.reply_text("❌ You are banned.")
         return
+    status = get_status(user.id)
     keyboard = [
-        [InlineKeyboardButton("🆔 My ID", callback_data="myid")],
-        [InlineKeyboardButton("ℹ️ Help", callback_data="help")],
+        [InlineKeyboardButton("Buy Membership", callback_data="buy")],
+        [InlineKeyboardButton("Check", callback_data="my_premium")],
+        [InlineKeyboardButton("Premium Demo 1", url=DEMO_LINK_1)],
+        [InlineKeyboardButton("Premium Demo 2", url=DEMO_LINK_2)],
     ]
     if is_admin(user.id):
         keyboard.append([InlineKeyboardButton("🛡️ Admin Panel", callback_data="admin")])
     await update.message.reply_text(
-        f"👋 Hello {user.first_name}!\n\n{get_user_status(user.id)}\n\nBot chal raha hai ✅\nNeeche se option chuno:",
+        f"⭐ Exclusive Video Archive\n\n"
+        f"Gain full entry to top-tier media, private collections, and instant updates in a safe and organized space.\n\n"
+        f"Managed by: @ULTIMATE_HUB_OWNER ✅\n\n"
+        f"Status: {status}",
         reply_markup=InlineKeyboardMarkup(keyboard)
     )
 
 async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("📖 Help:\n/start - Start bot\n/id - Apni ID dekho\n/admin - Admin Panel (admin only)\n/help - Ye message")
+    await update.message.reply_text("📖 Help:\n/start - Start\n/id - ID\nBuy Membership - Buy Premium")
 
 async def id_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(f"🆔 Tumhari ID: `{update.effective_user.id}`", parse_mode="Markdown")
+    await update.message.reply_text(f"🆔 Your ID: `{update.effective_user.id}`", parse_mode="Markdown")
 
-async def stats_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_admin(update.effective_user.id):
-        return
-    await update.message.reply_text(f"📊 Stats:\nTotal Users: {len(data['users'])}\nAdmins: {len(data['admins'])}\nBanned: {len(data['banned'])}")
-
-# --- Admin Panel ---
 async def admin_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user_id = update.effective_user.id
-    if not is_admin(user_id):
-        await update.message.reply_text("❌ Sirf admin!")
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("❌ Admins only!")
         return
     keyboard = [
         [InlineKeyboardButton("📊 Stats", callback_data="stats")],
         [InlineKeyboardButton("📢 Broadcast", callback_data="broadcast")],
-        [InlineKeyboardButton("👥 Users List", callback_data="users")],
+        [InlineKeyboardButton("👥 Users", callback_data="users")],
         [InlineKeyboardButton("⬅️ Back", callback_data="back")],
     ]
-    text = f"🛡️ Admin Panel\n\n{get_user_status(user_id)}"
+    text = f"🛡️ Admin Panel\n\n{get_status(update.effective_user.id)}"
     if update.callback_query:
         await update.callback_query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard))
     else:
@@ -101,29 +116,96 @@ async def admin_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
+    user = query.from_user
     await query.answer()
-    if query.data == "myid":
-        await query.edit_message_text(f"🆔 Tumhari ID: `{query.from_user.id}`", parse_mode="Markdown")
-    elif query.data == "help":
-        await query.edit_message_text("📖 Help:\n/start - Start\n/id - ID\n/admin - Admin Panel")
-    elif query.data == "admin":
+    d = query.data
+    if d == "myid":
+        await query.answer(f"🆔 Your ID: {user.id}", show_alert=True)
+    elif d == "help":
+        await query.edit_message_text("📖 Help:\n/start - Start\nBuy Membership - Buy Premium")
+    elif d == "admin":
         await admin_panel(update, context)
-    elif query.data == "stats":
-        await query.edit_message_text(f"📊 Stats:\nTotal Users: {len(data['users'])}\nAdmins: {len(data['admins'])}\nBanned: {len(data['banned'])}")
-    elif query.data == "users":
-        users = list(data["users"].keys())[:20]
-        await query.edit_message_text("👥 Users:\n" + "\n".join(users))
-    elif query.data == "broadcast":
+    elif d == "stats":
+        await query.edit_message_text(f"📊 Stats:\nTotal Users: {len(data['users'])}\nPremium: {len(data.get('premium', {}))}\nBanned: {len(data.get('banned', []))}")
+    elif d == "users":
+        await query.edit_message_text("👥 Users:\n" + "\n".join(list(data["users"].keys())[:20]))
+    elif d == "broadcast":
         context.user_data["waiting_broadcast"] = True
-        await query.edit_message_text("📢 Broadcast ke liye message bhejo:")
-    elif query.data == "back":
-        await query.edit_message_text("👋 Main Menu - /start dabao")
+        await query.edit_message_text("📢 Send message for broadcast:")
+    elif d == "back":
+        await query.edit_message_text("👋 Main Menu - Press /start")
+    elif d == "buy":
+        kb = [
+            [InlineKeyboardButton("1 Day - ₹49", callback_data="plan_49")],
+            [InlineKeyboardButton("1 Month - ₹199", callback_data="plan_199")],
+            [InlineKeyboardButton("3 Months - ₹499", callback_data="plan_499")],
+            [InlineKeyboardButton("12 Months - ₹1200", callback_data="plan_1200")],
+            [InlineKeyboardButton("Back", callback_data="back")],
+        ]
+        await query.edit_message_text(
+            "📂 Category: LETEST LEAK/SN@P/INSTA\n\n"
+            "✨ Unlock Premium Videos\n\n"
+            "For 1 Day\n✅ 49\n\n"
+            "For 1 Month (SILVER TIER) ⚪\n✅ 199\n\n"
+            "For 3 Months (GOLD TIER) 👑\n✅ 499\n\n"
+            "For 12 Months (DIAMOND TIER) 💎\n✅ 1200\n\n"
+            "👇 Select your plan",
+            reply_markup=InlineKeyboardMarkup(kb)
+        )
+    elif d == "my_premium":
+        if is_premium(user.id):
+            await query.answer("✅ You are Premium! 💎", show_alert=True)
+        else:
+            await query.answer("❌ You are not Premium. Press Buy Membership.", show_alert=True)
+    elif d.startswith("plan_"):
+        plans = {"plan_49": (49, "1 Day", 1), "plan_199": (199, "1 Month", 30), "plan_499": (499, "3 Months", 90), "plan_1200": (1200, "12 Months", 365)}
+        price, plan, days = plans.get(d, (49, "1 Day", 1))
+        order_id = make_order_id()
+        context.user_data["pending_plan"] = {"price": price, "plan": plan, "days": days, "order_id": order_id}
+        # QR Generate
+        upi_link = f"upi://pay?pa={UPI_ID}&pn=UltimateHub&am={price}&cu=INR&tn={order_id}"
+        qr = qrcode.make(upi_link)
+        bio = io.BytesIO()
+        qr.save(bio, format="PNG")
+        bio.seek(0)
+        await query.message.reply_photo(
+            photo=bio,
+            caption=f"Scan QR to Pay:\n\n"
+                    f"Amount: {price} INR\n"
+                    f"Access: {days} Days\n"
+                    f"Order ID: {order_id}\n\n"
+                    f"Pay using any UPI app like Google Pay, PhonePe, Paytm etc.\n\n"
+                    f"• This QR is valid for 5 minutes\n"
+                    f"• Send payment screenshot here after payment\n"
+                    f"• Premium channel link will be sent instantly after approval",
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("💳 Pay Now (UPI App)", url=upi_link)]])
+        )
+        await query.edit_message_text(f"💰 {plan} - ₹{price}\nOrder ID: {order_id}\n\nQR Code upar bhej diya hai 👆\nScan karke pay karo, fir screenshot yaha bhejo.")
+    elif d.startswith("approve_"):
+        if not is_admin(user.id): return
+        target = d.split("_")[1]
+        plan = data["pending"].get(target, {"plan": "1 Day", "days": 1})
+        days = plan.get("days", 1)
+        data["premium"][target] = {"type": "month", "expiry": time.time() + days*24*3600, "bought": time.time(), "plan": plan.get("plan")}
+        if target in data["pending"]: del data["pending"][target]
+        save_data(data)
+        await query.edit_message_text(f"✅ Approved! Premium given to User {target}.")
+        try:
+            await context.bot.send_message(chat_id=int(target), text=f"🎉 Congratulations! Your Premium is Activated 💎\nPlan: {plan.get('plan')}\nAccess: {days} Days\n\n👇 Your Premium Channels:\n🔗 {DEMO_LINK_1}\n🔗 {DEMO_LINK_2}\n\nJoin now!")
+        except: pass
+    elif d.startswith("reject_"):
+        if not is_admin(user.id): return
+        target = d.split("_")[1]
+        if target in data["pending"]: del data["pending"][target]
+        save_data(data)
+        await query.edit_message_text(f"❌ Rejected! User {target}")
+        try:
+            await context.bot.send_message(chat_id=int(target), text="❌ Your payment was rejected. Contact admin.")
+        except: pass
 
-# --- Messages ---
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
-    if user.id in data.get("banned", []):
-        return
+    if user.id in data.get("banned", []): return
     if context.user_data.get("waiting_broadcast") and is_admin(user.id):
         context.user_data["waiting_broadcast"] = False
         count = 0
@@ -131,29 +213,44 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             try:
                 await context.bot.send_message(chat_id=int(uid), text=update.message.text)
                 count += 1
-            except:
-                pass
-        await update.message.reply_text(f"✅ Broadcast ho gaya! {count} users ko bheja.")
+            except: pass
+        await update.message.reply_text(f"✅ Broadcast done! Sent to {count} users.")
         return
-    await update.message.reply_text("Message mil gaya ✅ /start dabao menu ke liye.")
+    await update.message.reply_text("Message received ✅ Press /start for menu.")
 
-# --- Main ---
+async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    pending = context.user_data.get("pending_plan")
+    if not pending:
+        await update.message.reply_text("Before sending screenshot, press /start -> Buy Membership -> Choose Plan.")
+        return
+    data["pending"][str(user.id)] = pending
+    save_data(data)
+    await update.message.reply_text("✅ Screenshot received! Admin will check and activate your Premium. Please wait 🙏")
+    kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton("✅ Approve", callback_data=f"approve_{user.id}")],
+        [InlineKeyboardButton("❌ Reject", callback_data=f"reject_{user.id}")],
+    ])
+    try:
+        await context.bot.send_photo(chat_id=ADMIN_ID, photo=update.message.photo[-1].file_id, caption=f"🧾 New Payment!\nUser: {user.first_name} (@{user.username})\nID: {user.id}\nPlan: {pending['plan']} - ₹{pending['price']}\nOrder ID: {pending.get('order_id')}", reply_markup=kb)
+    except Exception as e:
+        print(e)
+    context.user_data["pending_plan"] = None
+
 def main():
     if not TOKEN:
-        print("ERROR: BOT_TOKEN nahi mila! Render Env me set karo.")
+        print("ERROR: BOT_TOKEN not found!")
         return
     port = int(os.environ.get("PORT", 10000))
     threading.Thread(target=lambda: flask_app.run(host="0.0.0.0", port=port), daemon=True).start()
-
     app = Application.builder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", help_cmd))
     app.add_handler(CommandHandler("id", id_cmd))
-    app.add_handler(CommandHandler("stats", stats_cmd))
     app.add_handler(CommandHandler("admin", admin_panel))
     app.add_handler(CallbackQueryHandler(button_handler))
+    app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
-
     print("Bot Started...")
     asyncio.set_event_loop(asyncio.new_event_loop())
     app.run_polling()
