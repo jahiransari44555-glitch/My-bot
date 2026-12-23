@@ -159,7 +159,6 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         price, plan, days = plans.get(d, (49, "1 Day", 1))
         order_id = make_order_id()
         context.user_data["pending_plan"] = {"price": price, "plan": plan, "days": days, "order_id": order_id}
-        upi_link = f"upi://pay?pa={UPI_ID}&pn=UltimateHub&am={price}&cu=INR&tn={order_id}"
         await query.edit_message_text(
             f"💰 {plan} Premium - Rs.{price}\n\n"
             f"Amount: {price} INR\n"
@@ -167,33 +166,48 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"Order ID: {order_id}\n\n"
             f"Pay to this UPI:\n{UPI_ID}\n\n"
             f"After payment, send screenshot here.",
-                        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Back", callback_data="buy")]])
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Back", callback_data="buy")]])
         )
     elif d.startswith("approve_"):
-        if not is_admin(user.id): return
+        if not is_admin(user.id):
+            await query.answer("❌ Admins only!", show_alert=True)
+            return
         target = d.split("_")[1]
         plan = data["pending"].get(target, {"plan": "1 Day", "days": 1})
         days = plan.get("days", 1)
         data["premium"][target] = {"type": "month", "expiry": time.time() + days*24*3600, "bought": time.time(), "plan": plan.get("plan")}
-        if target in data["pending"]: del data["pending"][target]
+        if target in data["pending"]:
+            del data["pending"][target]
         save_data(data)
-                await query.edit_message_caption(f"✅ Approved! Premium given to User {target}.")
+        try:
+            await query.edit_message_caption(f"✅ Approved! Premium given to User {target}.")
+        except:
+            await query.message.reply_text(f"✅ Approved! Premium given to User {target}.")
         try:
             await context.bot.send_message(chat_id=int(target), text=f"🎉 Congratulations! Your Premium is Activated 💎\nPlan: {plan.get('plan')}\nAccess: {days} Days\n\n👇 Your Premium Channels:\n{DEMO_LINK_1}\n{DEMO_LINK_2}\n\nJoin now!")
-        except: pass
+        except:
+            pass
     elif d.startswith("reject_"):
-        if not is_admin(user.id): return
+        if not is_admin(user.id):
+            await query.answer("❌ Admins only!", show_alert=True)
+            return
         target = d.split("_")[1]
-        if target in data["pending"]: del data["pending"][target]
+        if target in data["pending"]:
+            del data["pending"][target]
         save_data(data)
-        await query.edit_message_text(f"❌ Rejected! User {target}")
+        try:
+            await query.edit_message_caption(f"❌ Rejected! User {target}")
+        except:
+            await query.message.reply_text(f"❌ Rejected! User {target}")
         try:
             await context.bot.send_message(chat_id=int(target), text="❌ Your payment was rejected. Contact admin.")
-        except: pass
+        except:
+            pass
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
-    if user.id in data.get("banned", []): return
+    if user.id in data.get("banned", []):
+        return
     if context.user_data.get("waiting_broadcast") and is_admin(user.id):
         context.user_data["waiting_broadcast"] = False
         count = 0
@@ -201,7 +215,8 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             try:
                 await context.bot.send_message(chat_id=int(uid), text=update.message.text)
                 count += 1
-            except: pass
+            except:
+                pass
         await update.message.reply_text(f"✅ Broadcast done! Sent to {count} users.")
         return
     await update.message.reply_text("Message received ✅ Press /start for menu.")
