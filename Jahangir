@@ -167,7 +167,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"Order ID: {order_id}\n\n"
             f"Pay to this UPI:\n{UPI_ID}\n\n"
             f"After payment, send screenshot here.",
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Pay Now (UPI App)", url=upi_link)]])
+                        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Back", callback_data="buy")]])
         )
     elif d.startswith("approve_"):
         if not is_admin(user.id): return
