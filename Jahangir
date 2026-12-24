@@ -79,7 +79,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         data["users"][uid] = {"name": user.first_name, "username": user.username, "joined": time.time()}
         save_data(data)
           ref_id = context.args[0][4:] if context.args and context.args[0].startswith("ref_") else ""
-        if ref_id != uid and ref_id in data["users"]:
+    if ref_id != uid and ref_id in data["users"]:
             add_premium(ref_id, 86400, "Referral 1 Day")
             add_premium(uid, 3600, "Referral 1 Hour")
             try:
