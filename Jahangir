@@ -191,7 +191,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except:
             await query.message.reply_text(f"✅ Approved! Premium given to User {target}.")
         try:
-            await context.bot.send_message(chat_id=int(target), text=f"🎉 Congratulations! Your Premium is Activated 💎\nPlan: {plan.get('plan')}\nAccess: {days} Days\n\n👇 Your Premium Channels:\n{PREMIUM_LINK}\n{BACKUP_LINK}
+            await context.bot.send_message(chat_id=int(target), text=f"🎉 Congratulations! Your Premium is Activated!\nPlan: {plan.get('plan')}\nAccess: {days} Days\n\nYour Premium Channels:\n{PREMIUM_LINK}\n{BACKUP_LINK}")
         except:
             pass
     elif d.startswith("reject_"):
