@@ -9,6 +9,8 @@ import logging
 import urllib.parse
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+PREMIUM_LINK = "https://t.me/+DSFb2dYJGARhNzI1"
+BACKUP_LINK = "https://t.me/UltimateHub2"
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
 
 flask_app = Flask(__name__)
