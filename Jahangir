@@ -167,8 +167,8 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"Amount: {price} INR\n"
             f"Access: {days} Days\n"
             f"Order ID: {order_id}\n\n"
-            f"👆 QR Scan karke pay karo\n"
-            f"Ya UPI pe pay karo:\n{UPI_ID}\n\n"
+            f"👆 Scan the QR code to pay\n"
+            f"Or pay on this UPI:\n{UPI_ID}\n\n"
             f"After payment, send screenshot here."
         )
         await query.message.reply_photo(photo=qr_url, caption=caption, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Back", callback_data="buy")]]))
