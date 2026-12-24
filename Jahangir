@@ -150,11 +150,11 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "👇 Select your plan",
             reply_markup=InlineKeyboardMarkup(kb)
         )
-        elif d == "my_premium":
-        if is_premium(user.id):
-            await query.message.reply_text("✅ You are Premium! 💎")
-        else:
-            await query.message.reply_text("❌ You are not Premium. Press Buy Membership.")
+    elif d == "my_premium":
+            if is_premium(user.id):
+                await query.message.reply_text("✅ You are Premium! 💎")
+            else:
+                await query.message.reply_text("❌ You are not Premium. Press Buy Membership.")
     elif d.startswith("plan_"):
         plans = {"plan_49": (49, "1 Day", 1), "plan_199": (199, "1 Month", 30), "plan_499": (499, "3 Months", 90), "plan_1200": (1200, "12 Months", 365)}
         price, plan, days = plans.get(d, (49, "1 Day", 1))
