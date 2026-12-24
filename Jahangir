@@ -246,7 +246,25 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         print(e)
     context.user_data["pending_plan"] = None
+async def expiry_reminder(app):
+    while True:
+        try:
+            now = time.time()
+            for uid, info in list(data.get("premium", {}).items()):
+                left = info.get("expiry", 0) - now
+                if left > 86400:
+                    info["reminded"] = False
+                elif 0 < left <= 86400 and not info.get("reminded"):
+                    await app.bot.send_message(chat_id=int(uid), text="⏰ Your Premium will expire in 1 day!\n\nRenew now to continue Premium access. Press /start -> Buy Membership")
+                    info["reminded"] = True
+                    save_data()
+        except:
+            pass
+        await asyncio.sleep(3600)
 
+async def post_init(app):
+    asyncio.create_task(expiry_reminder(app))
+    
 def main():
     if not TOKEN:
         print("ERROR: BOT_TOKEN not found!")
