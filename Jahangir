@@ -6,6 +6,7 @@ import string
 import threading
 import asyncio
 import logging
+import urllib.parse
 from flask import Flask
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
@@ -159,15 +160,18 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         price, plan, days = plans.get(d, (49, "1 Day", 1))
         order_id = make_order_id()
         context.user_data["pending_plan"] = {"price": price, "plan": plan, "days": days, "order_id": order_id}
-        await query.edit_message_text(
+        upi_link = f"upi://pay?pa={UPI_ID}&pn=ULTIMATE_HUB&am={price}&cu=INR&tn={order_id}"
+        qr_url = "https://api.qrserver.com/v1/create-qr-code/?size=600x600&data=" + urllib.parse.quote(upi_link)
+        caption = (
             f"💰 {plan} Premium - Rs.{price}\n\n"
             f"Amount: {price} INR\n"
             f"Access: {days} Days\n"
             f"Order ID: {order_id}\n\n"
-            f"Pay to this UPI:\n{UPI_ID}\n\n"
-            f"After payment, send screenshot here.",
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Back", callback_data="buy")]])
+            f"👆 QR Scan karke pay karo\n"
+            f"Ya UPI pe pay karo:\n{UPI_ID}\n\n"
+            f"After payment, send screenshot here."
         )
+        await query.message.reply_photo(photo=qr_url, caption=caption, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Back", callback_data="buy")]]))
     elif d.startswith("approve_"):
         if not is_admin(user.id):
             await query.answer("❌ Admins only!", show_alert=True)
