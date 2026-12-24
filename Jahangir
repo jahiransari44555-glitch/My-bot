@@ -65,13 +65,28 @@ def is_premium(uid):
 
 def make_order_id():
     return ''.join(random.choices(string.digits, k=7)) + ''.join(random.choices(string.ascii_uppercase, k=1)) + ''.join(random.choices(string.digits, k=4))
-
+def add_premium(uid, seconds, plan):
+    prem = data.setdefault("premium", {}).get(str(uid))
+    now = time.time()
+    base = prem["expiry"] if prem and prem.get("expiry", 0) > now else now
+    data["premium"][str(uid)] = {"type": plan, "expiry": base + seconds, "bought": now}
+    save_data(data)
+    
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     uid = str(user.id)
     if uid not in data["users"]:
         data["users"][uid] = {"name": user.first_name, "username": user.username, "joined": time.time()}
         save_data(data)
+           if context.args and context.args[0].startswith("ref_"):
+            ref_id = context.args[0][4:]
+            if ref_id != uid and ref_id in data["users"]:
+                add_premium(ref_id, 86400, "Referral 1 Day")
+                add_premium(uid, 3600, "Referral 1 Hour")
+                try:
+                    await context.bot.send_message(chat_id=int(ref_id), text="🎉 Your friend joined! You got 1 Day Free Premium 👑")
+                except:
+                    pass
     if user.id in data.get("banned", []):
         await update.message.reply_text("❌ You are banned.")
         return
@@ -81,6 +96,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("Check", callback_data="my_premium")],
         [InlineKeyboardButton("Premium Demo 1", url=DEMO_LINK_1)],
         [InlineKeyboardButton("Premium Demo 2", url=DEMO_LINK_2)],
+        [InlineKeyboardButton("🎁 Refer & Earn", callback_data="refer")],
     ]
     if is_admin(user.id):
         keyboard.append([InlineKeyboardButton("🛡️ Admin Panel", callback_data="admin")])
