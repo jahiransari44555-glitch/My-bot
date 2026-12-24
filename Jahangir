@@ -78,15 +78,14 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if uid not in data["users"]:
         data["users"][uid] = {"name": user.first_name, "username": user.username, "joined": time.time()}
         save_data(data)
-           if context.args and context.args[0].startswith("ref_"):
-            ref_id = context.args[0][4:]
-            if ref_id != uid and ref_id in data["users"]:
-                add_premium(ref_id, 86400, "Referral 1 Day")
-                add_premium(uid, 3600, "Referral 1 Hour")
-                try:
-                    await context.bot.send_message(chat_id=int(ref_id), text="🎉 Your friend joined! You got 1 Day Free Premium 👑")
-                except:
-                    pass
+          ref_id = context.args[0][4:] if context.args and context.args[0].startswith("ref_") else ""
+        if ref_id != uid and ref_id in data["users"]:
+            add_premium(ref_id, 86400, "Referral 1 Day")
+            add_premium(uid, 3600, "Referral 1 Hour")
+            try:
+                await context.bot.send_message(chat_id=int(ref_id), text="🎉 Your friend joined! You got 1 Day Premium FREE!")
+            except:
+                pass
     if user.id in data.get("banned", []):
         await update.message.reply_text("❌ You are banned.")
         return
