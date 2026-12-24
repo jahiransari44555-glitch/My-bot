@@ -276,7 +276,7 @@ async def expiry_reminder(app):
                 elif 0 < left <= 86400 and not info.get("reminded"):
                     await app.bot.send_message(chat_id=int(uid), text="⏰ Your Premium will expire in 1 day!\n\nRenew now to continue Premium access. Press /start -> Buy Membership")
                     info["reminded"] = True
-                    save_data()
+                    save_data(data)
         except:
             pass
         await asyncio.sleep(3600)
