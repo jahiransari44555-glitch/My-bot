@@ -171,7 +171,8 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"⏳ QR code is valid for 5 minutes only\n\n"
             f"▶️ After payment, send screenshot here. Your premium channel link will be sent after admin approval."
         )
-        await query.message.reply_photo(photo=qr_url, caption=caption, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Back", callback_data="buy")]]))
+       msg = await query.message.reply_photo(photo=qr_url, caption=caption, reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Back", callback_data="buy")]]))
+       asyncio.get_event_loop().call_later(300, lambda: asyncio.create_task(msg.delete()))
     elif d.startswith("approve_"):
         if not is_admin(user.id):
             await query.answer("❌ Admins only!", show_alert=True)
