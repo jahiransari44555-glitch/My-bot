@@ -161,7 +161,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         order_id = make_order_id()
         context.user_data["pending_plan"] = {"price": price, "plan": plan, "days": days, "order_id": order_id}
         upi_link = f"upi://pay?pa={UPI_ID}&pn=ULTIMATE_HUB&am={price}&cu=INR&tn={order_id}"
-                qr_url = "https://quickchart.io/qr?size=500&margin=4&text=" + urllib.parse.quote(upi_link)
+        qr_url = "https://quickchart.io/qr?size=500&margin=4&text=" + urllib.parse.quote(upi_link)
         caption = (
             f"💰 {plan} Premium - Rs.{price}\n\n"
             f"Amount: {price} INR\n"
