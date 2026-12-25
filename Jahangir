@@ -102,7 +102,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         f"👻 <b>Andheri Raat Ka Adda</b>\n\n"
         f"Gain full entry to top-tier media, private collections, and instant updates in a safe and organized space.\n\n"
-        f"<blockquote>Managed by: @Ultimate_Hub_Owner ✅</blockquote>"
+        f"<blockquote>Managed by: @Ultimate_Hub_Owner ✅</blockquote>",
         reply_markup=InlineKeyboardMarkup(keyboard),
         parse_mode="HTML"
     )
