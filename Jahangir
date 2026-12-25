@@ -162,7 +162,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("Back", callback_data="back")],
         ]
         await query.edit_message_text(
-            "📂 Category: LETEST LEAK/SN@P/INSTA\n\n"
+            "📂 Category: LETEST VIRAL VIDEOS \n\n"
             "✨ Unlock Premium Videos\n\n"
             "For 1 Day\n✅ 49\n\n"
             "For 1 Month (SILVER TIER)\n✅ 199\n\n"
@@ -184,7 +184,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         upi_link = f"upi://pay?pa={UPI_ID}&pn=ULTIMATE_HUB&am={price}&cu=INR&tn={order_id}"
         qr_url = "https://quickchart.io/qr?size=500&margin=4&text=" + urllib.parse.quote(upi_link)
         caption = (
-            f"🎁 Category: LETEST LEAK/SN@P/INSTA\n"
+            f"🎁 Category: LETEST VIRAL VIDEOS \n"
             f"🤑 Amount: {price} INR\n"
             f"🪜 Access Duration: {days} Days\n"
             f"📝 Order ID: {order_id}\n"
