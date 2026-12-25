@@ -151,7 +151,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text("📢 Send message for broadcast:")
     elif d == "refer":
         link = f"https://t.me/{context.bot.username}?start=ref_{user.id}"
-        await query.edit_message_text(f"🎁 <b>Refer & Earn</b>\n\nInvite your friends with this link and both of you get premium.\n\n🔗 Your link:\n<code>{link}</code>\n\n👤 You get: 1 day premium\n🎉 Your friend gets: 1 hour premium", parse_mode="HTML", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back", callback_data="back")]]))
+        await query.edit_message_text(f"🎁 <b>Refer & Wach Exclusive Videos</b>\n\nInvite your friends with this link and both of you get premium.\n\n🔗 Your link:\n<code>{link}</code>\n\n👤 You get: 1 day premium\n🎉 Your friend gets: 1 hour premium", parse_mode="HTML", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back", callback_data="back")]]))
     elif d == "back":
         await query.edit_message_text("👋 Main Menu - Press /start")
     elif d == "buy":
