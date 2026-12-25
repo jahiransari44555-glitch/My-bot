@@ -75,11 +75,12 @@ def add_premium(uid, seconds, plan):
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     uid = str(user.id)
-    if uid not in data["users"]:
+    is_new = uid not in data["users"]
+    if is_new:
         data["users"][uid] = {"name": user.first_name, "username": user.username, "joined": time.time()}
         save_data(data)
     ref_id = context.args[0][4:] if context.args and context.args[0].startswith("ref_") else ""
-    if ref_id != uid and ref_id in data["users"]:
+    if is_new and ref_id != uid and ref_id in data["users"]:
             add_premium(ref_id, 86400, "Referral 1 Day")
             add_premium(uid, 3600, "Referral 1 Hour")
             try:
