@@ -79,14 +79,36 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if is_new:
         data["users"][uid] = {"name": user.first_name, "username": user.username, "joined": time.time()}
         save_data(data)
-    ref_id = context.args[0][4:] if context.args and context.args[0].startswith("ref_") else ""
-    if is_new and ref_id != uid and ref_id in data["users"]:
-            add_premium(ref_id, 86400, "Referral 2 Day")
-            add_premium(uid, 3600, "Referral 10 Minutes")
-            try:
-                await context.bot.send_message(chat_id=int(ref_id), text="🎉 Your friend joined! You got 1 Day Premium FREE!")
-            except:
-                pass
+
+        ref_id = context.args[0][4:] if (context.args and context.args[0].startswith("ref_")) else None
+    if ref_id and ref_id != uid and ref_id in data["users"]:
+            refs = data.setdefault("referrals", {})
+            user_refs = refs.setdefault(ref_id, [])
+    if uid not in user_refs:
+                user_refs.append(uid)
+                save_data(data)
+                count = len(user_refs)
+
+    add_premium(uid, 3600, "Referral 1 Hour")
+
+    if count % 3 == 0:
+    add_premium(ref_id, 86400, "Referral 3 Users (1 Day)")
+    try:
+    await context.bot.send_message(
+       chat_id=int(ref_id),
+    text=f"3 friends joined! You got 1 day premium (Total referrals: {count})."
+    )
+    except Exception:
+    pass
+    else:
+    try:
+    await context.bot.send_message(
+    chat_id=int(ref_id),
+    text=f"New referral ({count}/3). {3 - (count % 3)} more for 1 day premium!"
+                        )
+                    except Exception:
+                        pass
+                        
     if user.id in data.get("banned", []):
         await update.message.reply_text("❌ You are banned.")
         return
