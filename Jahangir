@@ -162,7 +162,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("Back", callback_data="back")],
         ]
         await query.edit_message_text(
-            "📂 Category: LETEST VIRAL VIDEOS \n\n"parse_mode="HTML"
+            "📂 Category: LETEST VIRAL VIDEOS \n\n"
             "✨ Unlock Premium Videos\n\n"
             "For 1 Day\n✅ 49\n\n"
             "For 1 Month (SILVER TIER)\n✅ 199\n\n"
