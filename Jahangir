@@ -173,10 +173,18 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["waiting_broadcast"] = True
         await query.edit_message_text("📢 Send message for broadcast:")
     elif d == "refer":
-        link = f"https://t.me/{context.bot.username}?start=ref_{user.id}"
-        await query.edit_message_text(f"📸 <b>Refer & Wach Exclusive Videos</b>\n\nInvite your friends with this link and both of you get premium.\n\n🔗 Your link:\n<code>{link}</code>\n\n👤 You get: 1 day premium\n🎉 Your friend gets: 1 hour premium", parse_mode="HTML", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back", callback_data="back")]]))
-    elif d == "back":
-        await query.edit_message_text("👋 Main Menu - Press /start")
+            link = f"https://t.me/{context.bot.username}?start=ref_{user.id}"
+            await query.edit_message_text(
+                f"<b>Invite for Free Pass</b>\n\n"
+                f"Invite 3 friends with this link to unlock 1 day premium.\n\n"
+                f"Your link:\n<code>{link}</code>\n\n"
+                f"You get: 1 day premium (every 3 referrals)\n"
+                f"Your friend gets: 1 hour premium",
+                parse_mode="HTML",
+                reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Back", callback_data="back")]])
+            )
+    elif d == "back":          
+                await query.edit_message_text("👋 Main Menu - Press /start")
     elif d == "buy":
         kb = [
             [InlineKeyboardButton("1 Day - ₹49", callback_data="plan_49")],
