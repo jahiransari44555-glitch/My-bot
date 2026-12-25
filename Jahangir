@@ -100,7 +100,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if is_admin(user.id):
         keyboard.append([InlineKeyboardButton("🛡️ Admin Panel", callback_data="admin")])
     await update.message.reply_text(
-        f"⭐ Exclusive Video Archive\n\n"
+        f"👻 <b>Andheri Raat Ka Adda</b>\n\n"
         f"Gain full entry to top-tier media, private collections, and instant updates in a safe and organized space.\n\n"
         f"Managed by: @ULTIMATE_HUB_OWNER ✅\n\n"
         f"Status: {status}",
