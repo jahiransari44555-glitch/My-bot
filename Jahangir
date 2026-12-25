@@ -96,7 +96,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("Check", callback_data="my_premium")],
         [InlineKeyboardButton("Premium Demo 1", url=DEMO_LINK_1)],
         [InlineKeyboardButton("Premium Demo 2", url=DEMO_LINK_2)],
-        [InlineKeyboardButton("🎁 Refer & Earn", callback_data="refer")],
+        [InlineKeyboardButton("📸 Invite for Free Pass", callback_data="refer")],
+        
     ]
     if is_admin(user.id):
         keyboard.append([InlineKeyboardButton("🛡️ Admin Panel", callback_data="admin")])
@@ -162,7 +163,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("Back", callback_data="back")],
         ]
         await query.edit_message_text(
-            "📂 Category: Category: LETEST VIRAL VIDEOS \n\n"
+            "📂 Category: LETEST VIRAL VIDEOS \n\n"
             "✨ Unlock Premium Videos\n\n"
             "For 1 Day\n✅ 49\n\n"
             "For 1 Month (SILVER TIER)\n✅ 199\n\n"
