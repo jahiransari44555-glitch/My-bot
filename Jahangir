@@ -169,7 +169,7 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "For 3 Months (GOLD TIER)\n✅ 499\n\n"
             "For 12 Months (DIAMOND TIER)\n✅ 1200\n\n"
             "👇 Select your plan",
-            reply_markup=InlineKeyboardMarkup(keyboard),
+            reply_markup=InlineKeyboardMarkup(kb),
         )
     elif d == "my_premium":
             if is_premium(user.id):
