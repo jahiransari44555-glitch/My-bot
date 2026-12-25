@@ -92,7 +92,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     add_premium(uid, 3600, "Referral 1 Hour")
 
     if count % 3 == 0:
-    add_premium(ref_id, 86400, "Referral 3 Users (1 Day)")
+        add_premium(ref_id, 86400, "Referral 3 Users (1 Day)")
     try:
     await context.bot.send_message(
        chat_id=int(ref_id),
