@@ -66,11 +66,21 @@ def is_premium(uid):
 def make_order_id():
     return ''.join(random.choices(string.digits, k=7)) + ''.join(random.choices(string.ascii_uppercase, k=1)) + ''.join(random.choices(string.digits, k=4))
 def add_premium(uid, seconds, plan):
-    prem = data.setdefault("premium", {}).get(str(uid))
+    uid_str = str(uid)
+    prem = data.setdefault("premium", {}).get(uid_str, {})
     now = time.time()
     base = prem["expiry"] if prem and prem.get("expiry", 0) > now else now
-    data["premium"][str(uid)] = {"type": plan, "expiry": base + seconds, "bought": now}
+    updated = {
+        "type": plan,
+        "expiry": base + seconds,
+        "bought": now,
+        "kicked": False,
+    }
+    if prem.get("invite_link"):
+        updated["invite_link"] = prem["invite_link"]
+    data["premium"][uid_str] = updated
     save_data(data)
+    
     
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
@@ -81,34 +91,27 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         save_data(data)
 
         ref_id = context.args[0][4:] if (context.args and context.args[0].startswith("ref_")) else None
-        if ref_id and ref_id != uid and ref_id in data["users"]:
+            if ref_id and ref_id != uid and ref_id in data["users"]:
             refs = data.setdefault("referrals", {})
             user_refs = refs.setdefault(ref_id, [])
             if uid not in user_refs:
                 user_refs.append(uid)
                 save_data(data)
                 count = len(user_refs)
-
                 add_premium(uid, 3600, "Referral 1 Hour")
-
                 if count % 3 == 0:
                     add_premium(ref_id, 86400, "Referral 3 Users (1 Day)")
                     try:
-                        await context.bot.send_message(
-                            chat_id=int(ref_id),
-                            text=f"3 friends joined! You got 1 day premium (Total referrals: {count})."
-                        )
+                        await context.bot.send_message(chat_id=int(ref_id), text=f"3 friends joined! You got 1 day premium (Total referrals: {count}).")
                     except Exception:
                         pass
                 else:
                     try:
-                        await context.bot.send_message(
-                            chat_id=int(ref_id),
-                            text=f"New referral ({count}/3). {3 - (count % 3)} more for 1 day premium!"
-                        )
+                        await context.bot.send_message(chat_id=int(ref_id), text=f"New referral ({count}/3). {3 - (count % 3)} more for 1 day premium!")
                     except Exception:
                         pass
-                        
+
+ 
                         
     if user.id in data.get("banned", []):
         await update.message.reply_text("❌ You are banned.")
